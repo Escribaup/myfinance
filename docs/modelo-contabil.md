@@ -179,32 +179,46 @@ Ponte adotada (migration `0007`, criada só se `investimentos.carteira` existir 
 - O legado **não é alterado**. Depois da importação, a fonte de verdade passa a ser `financas`.
 - Teste: `tests/6_ponte_legado.sql` (schema legado simulado com o formato real; 3 importados, balanço fecha).
 
-## 11. Fase 2 — Open Finance via Belvo (especificação, **não implementado**)
+## 11. Open Finance e importação automática (migration 0010)
 
-**Objetivo.** Substituir a importação manual de OFX/CSV por sincronização automática de contas, cartões e investimentos.
+**Decisão (20/12/2026).** O app não terá lançamento manual. Tudo entra por Open Finance ou por arquivo; à mão, no máximo uma despesa em dinheiro. A **data de início é 01/11/2026**. Não há chave de API da Belvo: a coleta é feita pelo **conector MCP da Belvo**, em uma tarefa agendada diária, e o lote vai para `financas.sincronizar_open_finance()`, que roda só com `service_role`/`postgres`.
 
-**Fluxo.**
-1. Configurações → "Conectar banco" abre o **Belvo Connect Widget** (Open Finance Brasil, consentimento do usuário no app do banco). O widget devolve um `link_id`.
-2. Nova tabela `financas.conexoes_bancarias (id, familia_id, provedor 'belvo', link_id, instituicao, status, consentimento_expira_em, ultimo_sync_em)`, com RLS por família. O `link_id` é guardado; credenciais da Belvo ficam só em segredo da Edge Function.
-3. Mapeamento `financas.conexao_contas (conexao_id, belvo_account_id, conta_id | cartao_id)`, escolhido pelo usuário na 1ª sincronização.
-4. Edge Function `sync-belvo` (service_role, agendada a cada 6 h + webhook `TRANSACTIONS/historical_update` da Belvo):
-   - `GET /api/br/transactions/?link=…&date_from=…` → cada transação vira linha em `importacao_itens` com `id_externo = 'b:' || transaction.id` e passa pelo **mesmo** pipeline (`importar_extrato` → regras/sugestão → revisão → `confirmar_importacao`). Dedup pelo índice único já existente.
-   - `GET /api/br/bills/` → confere fechamento, vencimento e total de cada fatura contra `v_faturas`; divergência vira alerta "fatura do banco difere em R$ X".
-   - `GET /api/br/investments/` → cria `posicoes` (marcação a mercado) dos ativos mapeados.
-   - `GET /api/br/accounts/` → saldo do banco × saldo contábil da conta; diferença vira alerta de conciliação.
-5. Renovação de consentimento: alerta na Início 7 dias antes de `consentimento_expira_em`.
+**Estrutura.**
+- `config_familia(data_inicio, documentos_proprios[])` guarda a data de início e os CPFs/CNPJs da família, usados para reconhecer Pix entre contas próprias.
+- `contas_externas` liga a conta do provedor à conta ou ao cartão do plano e controla a abertura e a última sincronização.
+- `transacoes_externas` guarda as transações brutas. A chave `(família, fonte, transaction_id)` deduplica. O status vale `pendente`, `lancada`, `espelho`, `anterior`, `ignorada` ou `erro`.
+- `mapa_categoria_externa` liga categoria/subcategoria Belvo a uma conta do plano. Só as categorias confiáveis vêm semeadas.
+- `lancamentos.revisado` e `lancamentos.origem_externa`: tudo que é importado nasce `revisado = false`, a não ser quando uma regra decide a categoria.
 
-**Critérios de aceite da fase 2.** Nenhum lançamento criado sem passar pela fila de revisão (ou por regra marcada "confirmar automaticamente"); reprocessar o mesmo período não duplica nada; desconectar banco não apaga lançamentos; conciliação diária sem diferença em conta mapeada.
+**Regras da sincronização.**
+| Situação | Tratamento |
+|---|---|
+| Transação `PENDING` | ignorada; só entra `PROCESSED` |
+| Compra parcelada no cartão | O Nubank manda todas as parcelas, futuras inclusive, cada uma com seu id. Elas viram **um** lançamento, agrupadas por cartão + `transacted_at` + descrição sem "n/N" + nº de parcelas. Parcela que faltar é extrapolada mês a mês; parcela que chegar depois só é vinculada. |
+| Compra anterior a 01/11/2026 | Entra como **saldo de abertura** (D Patrimônio de abertura / C cartão), só com as parcelas em faturas a partir de nov/26. Se todas já venceram, a transação fica `anterior`. |
+| Crédito/estorno no cartão | `encargo_cartao` na fatura informada, para revisar |
+| Pagamento de fatura | O lado do cartão (`PAGAMENTO_FATURA`) gera o pagamento e o débito correspondente na conta vira `espelho`, sem duplicar. Se o lado do cartão não chegar em 7 dias, o pagamento é criado a partir da conta. |
+| Pix para CPF/CNPJ próprio | 1.1.3.03 "Transferências entre contas próprias" (revisado) |
+| Conta corrente | abertura = saldo informado − Σ movimentos desde a data de início (uma vez) |
+| Categoria | Ordem: regra → histórico **revisado** (≥ 60%) → mapa do provedor (no cartão; na conta, só para investimentos) → 5.12.1.01 "Não classificado" |
+| Erro em um item | Marcado `erro` com a mensagem; os demais seguem, e a Início ganha o alerta `sincronizacao`. |
 
-**Riscos.** Custo por link/chamada da Belvo; cobertura de instituições; descrições de transação diferentes das do OFX (regras precisam ser revisadas); ambiente sandbox ≠ produção.
+**Conciliação.** Cada chamada devolve `saldo_app`, `saldo_provedor` e `diferenca`. No cartão, o saldo do provedor é o limite usado, que inclui parcelas futuras.
+
+**Revisão no app.** `marcar_revisado(ids)` aceita a sugestão. `reclassificar`/`reclassificar_lancamentos` passaram a aceitar origem "Não classificado" para receita, despesa ou ativo, e ativo↔ativo entre investimentos, valores a receber e bens; quem reclassifica também revisa. `inicio()` ganhou o alerta `revisar` e o campo `para_revisar`.
+
+**OFX/CSV.** Continuam pelo pipeline `importar_extrato` → `confirmar_importacao` (0006), com a mesma deduplicação por `id_externo`.
+
+**Testes.** Suíte `tests/8_open_finance.sql`, com fixture no formato Belvo/Nubank.
 
 ## 12. Deploy e reversão
 
-- **UP**: aplicar `0001` a `0009` em ordem (Supabase CLI `supabase db push` ou `apply_migration`). Expor o schema `financas` na API (Settings → API → Exposed schemas) ou criar wrappers em `public`.
+- **UP**: aplicar `0001` a `0010` em ordem (Supabase CLI `supabase db push` ou `apply_migration`). Expor o schema `financas` na API (Settings → API → Exposed schemas) ou criar wrappers em `public`.
 - **DOWN**: `20261220000001_financas_core.down.sql` → `DROP SCHEMA financas CASCADE` (destrutivo; fazer `pg_dump -n financas` antes). Não toca no `investimentos` legado.
 - **Deploy feito em 20/12/2026 no julio-hub (sxlbzazyezogjkfpadwn)**: o schema antigo `financas` foi renomeado para `financas_legado` (as views `public.financas_*_view` continuam funcionando), e depois foram aplicadas as migrations `0001` a `0009`. O caso B foi testado no banco real como `authenticated`, com os dados desfeitos ao final, e bateu em todos os valores. A trava de escrita foi testada numa transação separada: a escrita direta é recusada e a ponte é negada para `authenticated`. DOWN completo: `DROP SCHEMA financas CASCADE; ALTER SCHEMA financas_legado RENAME TO financas;`.
+- **0010 (Open Finance)**: DOWN no cabeçalho da própria migration (DROP das funções e tabelas novas, DROP das colunas `revisado`/`origem_externa` após recriar `v_razao`; reaplicar `reclassificar()` de 0002, `sugerir_conta()` e `inicio()` de 0006).
 - **Front**: projeto Lovable "Finanças Julio" (40653d7d-7404-4b98-b62b-e17499188ccb), no workspace iDVL. Ele consome o schema pelo cliente externo.
-- **Testes locais**: `tests/run.sh` (Postgres 16; cria o banco `financas_test`, aplica stubs de `auth`, migrations e as 7 suítes).
+- **Testes locais**: `tests/run.sh` (Postgres 16; cria o banco `financas_test`, aplica stubs de `auth`, migrations e as 8 suítes).
 
 ───────────────────────────────────────
 **NOTAS E VERIFICAÇÃO** (detalhes em `docs/fact-check.md`)

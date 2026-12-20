@@ -104,8 +104,8 @@ BEGIN
     IF v_trans_rec IS NULL OR v_trans_pag IS NULL THEN
       RAISE EXCEPTION 'Plano sem contas de Valores a receber / Contas a pagar para desdobrar competência × caixa';
     END IF;
-    INSERT INTO financas.lancamentos (familia_id, tipo, data_competencia, data_pagamento, descricao, observacao)
-    VALUES (v_fam, 'normal', v_pag, v_pag, p->>'descricao' || ' (liquidação)',
+    INSERT INTO financas.lancamentos (familia_id, tipo, data_competencia, data_pagamento, descricao, liquidacao_de, observacao)
+    VALUES (v_fam, 'normal', v_pag, v_pag, p->>'descricao' || ' (liquidação)', v_l1,
             'Liquidação financeira do lançamento de competência ' || v_comp::text)
     RETURNING id INTO v_l2;
   END IF;
@@ -331,11 +331,11 @@ BEGIN
     RAISE EXCEPTION 'Partidas de disponível/cartão não são reclassificáveis (use estorno)';
   END IF;
 
+  PERFORM set_config('financas.reclassificando', 'on', true);
   INSERT INTO financas.reclassificacoes (familia_id, partida_id, lancamento_id, conta_anterior, conta_nova, origem, motivo)
   SELECT p.familia_id, p.id, p.lancamento_id, p.conta_id, p_conta_nova, p_origem, p_motivo
     FROM financas.partidas p WHERE p.id = ANY(p_partidas) AND p.conta_id <> p_conta_nova;
 
-  PERFORM set_config('financas.reclassificando', 'on', true);
   UPDATE financas.partidas SET conta_id = p_conta_nova
    WHERE id = ANY(p_partidas) AND conta_id <> p_conta_nova;
   GET DIAGNOSTICS v_n = ROW_COUNT;

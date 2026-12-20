@@ -178,14 +178,22 @@ RETURNS TABLE (mes date, natureza text, data date, lancamento_id uuid, fatura_id
                categoria_id uuid, valor numeric)
 LANGUAGE sql STABLE SET search_path = '' AS $$
   WITH caixa AS (   -- lançamentos que movimentam disponível no período
-    SELECT l.id, l.data_pagamento, l.descricao, l.fatura_id, l.tipo
+    SELECT l.id, l.data_pagamento, l.descricao, l.fatura_id, l.tipo, l.liquidacao_de
       FROM financas.lancamentos l
      WHERE l.familia_id = p_familia AND l.tipo <> 'abertura'
        AND l.data_pagamento BETWEEN p_inicio AND p_fim
        AND EXISTS (SELECT 1 FROM financas.partidas p JOIN financas.contas c ON c.id = p.conta_id
                     WHERE p.lancamento_id = l.id AND c.subtipo = 'disponivel')
   ), contra AS (
-    SELECT k.*, p.conta_id, c.subtipo, c.categoria_id, (p.credito - p.debito) AS v
+    -- liquidação de competência: classifica pela categoria do lançamento de origem
+    SELECT k.*, p.conta_id, c.subtipo,
+           CASE WHEN c.subtipo IN ('valores_receber','contas_pagar') AND k.liquidacao_de IS NOT NULL
+                THEN coalesce((SELECT co.categoria_id FROM financas.partidas po JOIN financas.contas co ON co.id = po.conta_id
+                                WHERE po.lancamento_id = k.liquidacao_de
+                                  AND co.subtipo NOT IN ('valores_receber','contas_pagar','disponivel')
+                                ORDER BY po.debito + po.credito DESC LIMIT 1), c.categoria_id)
+                ELSE c.categoria_id END AS categoria_id,
+           (p.credito - p.debito) AS v
       FROM caixa k
       JOIN financas.partidas p ON p.lancamento_id = k.id
       JOIN financas.contas c ON c.id = p.conta_id

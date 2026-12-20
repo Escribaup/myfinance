@@ -186,6 +186,7 @@ CREATE TABLE financas.lancamentos (
   observacao        text,
   fatura_id         uuid REFERENCES financas.faturas(id),   -- pagamento_fatura / encargo_cartao
   estorno_de        uuid UNIQUE REFERENCES financas.lancamentos(id),
+  liquidacao_de     uuid REFERENCES financas.lancamentos(id),     -- liquidação de lançamento de competência
   estornado         boolean NOT NULL DEFAULT false,
   id_externo        text,                  -- FITID OFX / hash CSV (deduplicação)
   conta_origem_id   uuid REFERENCES financas.contas(id),    -- conta do extrato de origem
@@ -299,7 +300,8 @@ BEGIN
      OR NEW.data_pagamento IS DISTINCT FROM OLD.data_pagamento
      OR NEW.tipo <> OLD.tipo OR NEW.familia_id <> OLD.familia_id
      OR NEW.fatura_id IS DISTINCT FROM OLD.fatura_id
-     OR NEW.estorno_de IS DISTINCT FROM OLD.estorno_de THEN
+     OR NEW.estorno_de IS DISTINCT FROM OLD.estorno_de
+     OR NEW.liquidacao_de IS DISTINCT FROM OLD.liquidacao_de THEN
     RAISE EXCEPTION 'Datas, tipo e vínculos do lançamento são imutáveis. Use estorno.';
   END IF;
   IF OLD.estornado AND NOT NEW.estornado THEN
@@ -506,8 +508,15 @@ END $$;
 CREATE POLICY categorias_del ON financas.categorias FOR DELETE TO authenticated USING (financas.pode_editar(familia_id));
 CREATE POLICY cartoes_del    ON financas.cartoes    FOR DELETE TO authenticated USING (financas.pode_editar(familia_id));
 CREATE POLICY reclass_sel    ON financas.reclassificacoes FOR SELECT TO authenticated USING (financas.eh_membro(familia_id));
+-- Trilha: só grava durante financas.reclassificar(); sem UPDATE/DELETE (append-only)
+CREATE POLICY reclass_ins    ON financas.reclassificacoes FOR INSERT TO authenticated
+  WITH CHECK (financas.pode_editar(familia_id) AND current_setting('financas.reclassificando', true) = 'on');
 
 GRANT USAGE ON SCHEMA financas TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA financas TO authenticated;
+REVOKE UPDATE ON financas.reclassificacoes FROM authenticated;
 GRANT DELETE ON financas.categorias, financas.cartoes TO authenticated;
 REVOKE ALL ON SCHEMA financas FROM anon;
+-- service_role (Edge Functions: sync-cdi) — bypassa RLS por definição do Supabase
+GRANT USAGE ON SCHEMA financas TO service_role;
+GRANT SELECT ON ALL TABLES IN SCHEMA financas TO service_role;

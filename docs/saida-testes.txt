@@ -1,0 +1,473 @@
+# Saída dos testes automatizados — 2026-12-20T19:42Z
+# Postgres 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) · comando: tests/run.sh
+
+▶ migration 20261220000001_financas_core.sql
+▶ migration 20261220000002_financas_operacoes.sql
+▶ migration 20261220000003_financas_relatorios.sql
+▶ migration 20261220000004_financas_plano_padrao.sql
+▶ migration 20261220000005_financas_investimentos.sql
+▶ migration 20261220000006_financas_categorizacao_importacao.sql
+
+════════ 1_caso_b.sql ════════
+── Lançamentos (Σ D = Σ C por lançamento) ──
+ # | competencia | pagamento  |       tipo       |           descricao            | debitos  | creditos 
+---+-------------+------------+------------------+--------------------------------+----------+----------
+ 1 | 30/11/2026  | 30/11/2026 | abertura         | Saldo de abertura              | 10000.00 | 10000.00
+ 2 | 15/12/2026  | 28/12/2026 | compra_cartao    | Notebook (6x)                  |  6000.00 |  6000.00
+ 3 | 18/12/2026  | 28/12/2026 | compra_cartao    | Mercado                        |   600.00 |   600.00
+ 4 | 05/12/2026  | 05/12/2026 | normal           | Salário                        | 15000.00 | 15000.00
+ 5 | 28/12/2026  | 28/12/2026 | pagamento_fatura | Pagamento fatura Teste 12/2026 |  1600.00 |  1600.00
+(5 rows)
+
+── Faturas ──
+   ref   |   fecha    |   vence    | saldo_anterior |  itens  | encargos | total_fatura | total_pago | saldo_aberto 
+---------+------------+------------+----------------+---------+----------+--------------+------------+--------------
+ 12/2026 | 20/12/2026 | 28/12/2026 |           0.00 | 1600.00 |     0.00 |      1600.00 |    1600.00 |         0.00
+ 01/2027 | 20/01/2027 | 28/01/2027 |           0.00 | 1000.00 |     0.00 |      1000.00 |       0.00 |      1000.00
+ 02/2027 | 20/02/2027 | 28/02/2027 |           0.00 | 1000.00 |     0.00 |      1000.00 |       0.00 |      1000.00
+ 03/2027 | 20/03/2027 | 28/03/2027 |           0.00 | 1000.00 |     0.00 |      1000.00 |       0.00 |      1000.00
+ 04/2027 | 20/04/2027 | 28/04/2027 |           0.00 | 1000.00 |     0.00 |      1000.00 |       0.00 |      1000.00
+ 05/2027 | 20/05/2027 | 28/05/2027 |           0.00 | 1000.00 |     0.00 |      1000.00 |       0.00 |      1000.00
+(6 rows)
+
+── Balanço em 31/12/2026 ──
+       secao        |  codigo  |                  conta                  |  valor   
+--------------------+----------+-----------------------------------------+----------
+ ATIVO              | 1        | Ativo                                   | 29400.00
+ ATIVO              | 1.1      |   Ativo Circulante                      | 23400.00
+ ATIVO              | 1.1.1    |     Disponível                          | 23400.00
+ ATIVO              | 1.1.1.01 |       Conta corrente principal          | 23400.00
+ ATIVO              | 1.2      |   Ativo Não Circulante                  |  6000.00
+ ATIVO              | 1.2.2    |     Bens                                |  6000.00
+ ATIVO              | 1.2.2.03 |       Eletrônicos e equipamentos        |  6000.00
+ PASSIVO            | 2        | Passivo                                 |  5000.00
+ PASSIVO            | 2.1      |   Passivo Circulante                    |  5000.00
+ PASSIVO            | 2.1.1    |     Cartões de crédito                  |  5000.00
+ PASSIVO            | 2.1.1.01 |       Cartão Teste                      |  5000.00
+ PATRIMÔNIO LÍQUIDO | 3        | Patrimônio Líquido                      | 24400.00
+ PATRIMÔNIO LÍQUIDO | 3.1      |   Patrimônio                            | 10000.00
+ PATRIMÔNIO LÍQUIDO | 3.1.1    |     Patrimônio próprio                  | 10000.00
+ PATRIMÔNIO LÍQUIDO | 3.1.1.01 |       Patrimônio de abertura            | 10000.00
+ PATRIMÔNIO LÍQUIDO | 3.9      |   Resultado acumulado (não transferido) | 14400.00
+ TOTAIS             | T.A      | Total do Ativo                          | 29400.00
+ TOTAIS             | T.CHK    | Diferença Ativo − (Passivo + PL)        |     0.00
+ TOTAIS             | T.P      | Total do Passivo                        |  5000.00
+ TOTAIS             | T.PL     | Total do Patrimônio Líquido             | 24400.00
+(20 rows)
+
+── DRE 01/12–31/12/2026 (competência) ──
+  codigo   |           conta           |  valor   
+-----------+---------------------------+----------
+ 4         | Receitas                  | 15000.00
+ 4.01      |   Rendimentos do trabalho | 15000.00
+ 4.01.1    |     Salários              | 15000.00
+ 4.01.1.01 |       Salário             | 15000.00
+ 5         | Despesas                  |   600.00
+ 5.02      |   Alimentação             |   600.00
+ 5.02.1    |     Supermercado          |   600.00
+ 5.02.1.01 |       Mercado             |   600.00
+ R         | Resultado do período      | 14400.00
+(9 rows)
+
+── Fluxo de caixa dez/2026–mai/2027 (pagamento) ──
+   mes   | natureza  | nivel |          linha          | entradas | saidas  | liquido  
+---------+-----------+-------+-------------------------+----------+---------+----------
+ 12/2026 | realizado |     0 | (total)                 | 15000.00 | 1600.00 | 13400.00
+ 12/2026 | realizado |     1 | Rendimentos do trabalho | 15000.00 |         | 15000.00
+ 12/2026 | realizado |     2 | Salários                | 15000.00 |         | 15000.00
+ 12/2026 | realizado |     3 | Salário                 | 15000.00 |         | 15000.00
+ 12/2026 | realizado |     1 | Alimentação             |          |  600.00 |  -600.00
+ 12/2026 | realizado |     2 | Supermercado            |          |  600.00 |  -600.00
+ 12/2026 | realizado |     3 | Mercado                 |          |  600.00 |  -600.00
+ 12/2026 | realizado |     1 | Dívidas e cartões       |          | 1000.00 | -1000.00
+ 12/2026 | realizado |     2 | Cartões de crédito      |          | 1000.00 | -1000.00
+ 12/2026 | realizado |     3 | Cartão — parcelas       |          | 1000.00 | -1000.00
+ 01/2027 | previsto  |     0 | (total)                 |          | 1000.00 | -1000.00
+ 01/2027 | previsto  |     1 | Dívidas e cartões       |          | 1000.00 | -1000.00
+ 01/2027 | previsto  |     2 | Cartões de crédito      |          | 1000.00 | -1000.00
+ 01/2027 | previsto  |     3 | Cartão — parcelas       |          | 1000.00 | -1000.00
+ 02/2027 | previsto  |     0 | (total)                 |          | 1000.00 | -1000.00
+ 02/2027 | previsto  |     1 | Dívidas e cartões       |          | 1000.00 | -1000.00
+ 02/2027 | previsto  |     2 | Cartões de crédito      |          | 1000.00 | -1000.00
+ 02/2027 | previsto  |     3 | Cartão — parcelas       |          | 1000.00 | -1000.00
+ 03/2027 | previsto  |     0 | (total)                 |          | 1000.00 | -1000.00
+ 03/2027 | previsto  |     1 | Dívidas e cartões       |          | 1000.00 | -1000.00
+ 03/2027 | previsto  |     2 | Cartões de crédito      |          | 1000.00 | -1000.00
+ 03/2027 | previsto  |     3 | Cartão — parcelas       |          | 1000.00 | -1000.00
+ 04/2027 | previsto  |     0 | (total)                 |          | 1000.00 | -1000.00
+ 04/2027 | previsto  |     1 | Dívidas e cartões       |          | 1000.00 | -1000.00
+ 04/2027 | previsto  |     2 | Cartões de crédito      |          | 1000.00 | -1000.00
+ 04/2027 | previsto  |     3 | Cartão — parcelas       |          | 1000.00 | -1000.00
+ 05/2027 | previsto  |     0 | (total)                 |          | 1000.00 | -1000.00
+ 05/2027 | previsto  |     1 | Dívidas e cartões       |          | 1000.00 | -1000.00
+ 05/2027 | previsto  |     2 | Cartões de crédito      |          | 1000.00 | -1000.00
+ 05/2027 | previsto  |     3 | Cartão — parcelas       |          | 1000.00 | -1000.00
+(30 rows)
+
+── Saldo de disponível: inicial 30/11 e final 31/12 ──
+ inicial  |  final   
+----------+----------
+ 10000.00 | 23400.00
+(1 row)
+
+psql:tests/1_caso_b.sql:143: NOTICE:  ✔ (a) todos os lançamentos balanceados
+psql:tests/1_caso_b.sql:143: NOTICE:  ✔ (b) conta corrente = 23.400,00
+psql:tests/1_caso_b.sql:143: NOTICE:  ✔ (c) passivo cartão = 5.000,00 (parcelas 2 a 6)
+psql:tests/1_caso_b.sql:143: NOTICE:  ✔ (d) bens = 6.000,00
+psql:tests/1_caso_b.sql:143: NOTICE:  ✔ (e) DRE dez: receita 15.000, despesa 600, resultado 14.400
+psql:tests/1_caso_b.sql:143: NOTICE:  ✔ (f) PL = 24.400,00
+psql:tests/1_caso_b.sql:143: NOTICE:  ✔ (g) Balanço: Ativo 29.400 = Passivo 5.000 + PL 24.400
+psql:tests/1_caso_b.sql:143: NOTICE:  ✔ (h) Fluxo dez: entradas 15.000; saídas 1.600 (Mercado 600 + Cartão — parcelas 1.000)
+psql:tests/1_caso_b.sql:143: NOTICE:  ✔ (i) Previsto jan–mai/2027: R$ 1.000/mês em "Cartão — parcelas"
+psql:tests/1_caso_b.sql:143: NOTICE:  ✔ (j) 6 faturas (dez–mai), dez fecha 20/12, vence 28/12, paga; razão do cartão concilia com faturas
+psql:tests/1_caso_b.sql:143: NOTICE:  ✔ (k) compra no cartão: competência 18/12 (DRE) × pagamento 28/12 (vencimento da fatura)
+psql:tests/1_caso_b.sql:143: NOTICE:  ══ CASO B: 100% APROVADO ══
+
+════════ 2_integridade.sql ════════
+── T1: lançamento desbalanceado (D 100 / C 90) inserido direto nas tabelas → COMMIT deve falhar
+psql:tests/2_integridade.sql:25: ERROR:  Lançamento #6 "Desbalanceado" desbalanceado: débitos 100.00 ≠ créditos 90.00
+CONTEXT:  PL/pgSQL function financas.verificar_balanceamento(uuid) line 13 at RAISE
+SQL statement "SELECT financas.verificar_balanceamento(NEW.id)"
+PL/pgSQL function financas.tg_balanceamento() line 4 at PERFORM
+── T2: lançamento com uma única partida → COMMIT deve falhar
+psql:tests/2_integridade.sql:32: ERROR:  Lançamento #7 "Uma perna só" precisa de ao menos 2 partidas (tem 1)
+CONTEXT:  PL/pgSQL function financas.verificar_balanceamento(uuid) line 9 at RAISE
+SQL statement "SELECT financas.verificar_balanceamento(NEW.id)"
+PL/pgSQL function financas.tg_balanceamento() line 4 at PERFORM
+── T3: registrar() via RPC desbalanceado → deve falhar
+psql:tests/2_integridade.sql:36: ERROR:  Lançamento #8 "RPC desbal" desbalanceado: débitos 100.00 ≠ créditos 99.99
+CONTEXT:  PL/pgSQL function financas.verificar_balanceamento(uuid) line 13 at RAISE
+SQL statement "SELECT financas.verificar_balanceamento(NEW.id)"
+PL/pgSQL function financas.tg_balanceamento() line 4 at PERFORM
+── T4: partida em conta sintética (5.02 Alimentação) → deve falhar
+psql:tests/2_integridade.sql:40: ERROR:  Conta 5.02 (Alimentação) é sintética: só contas analíticas recebem partidas
+CONTEXT:  PL/pgSQL function financas.tg_partidas_validar() line 11 at RAISE
+SQL statement "INSERT INTO financas.partidas (lancamento_id, familia_id, conta_id, debito, credito, historico)
+      VALUES (v_l1, v_fam, v_conta.id, v_d, v_c, v_item->>'historico')"
+PL/pgSQL function financas.registrar(jsonb) line 56 at SQL statement
+── T5: disponível com data_pagamento ≠ competência inserido direto → COMMIT deve falhar
+psql:tests/2_integridade.sql:48: ERROR:  Lançamento #10 movimenta disponível: data_pagamento (2026-12-05) deve ser igual à data_competencia (2026-11-30). Use financas.registrar() para desdobrar via contas a receber/pagar.
+CONTEXT:  PL/pgSQL function financas.verificar_balanceamento(uuid) line 20 at RAISE
+SQL statement "SELECT financas.verificar_balanceamento(NEW.id)"
+PL/pgSQL function financas.tg_balanceamento() line 4 at PERFORM
+   lançamentos antes: 0  depois dos 5 casos negativos: 0
+── T6: DELETE de lançamento como usuário → deve falhar (sem privilégio)
+psql:tests/2_integridade.sql:60: ERROR:  permission denied for table lancamentos
+── T7: UPDATE de valor de partida → deve falhar
+psql:tests/2_integridade.sql:62: ERROR:  Partidas são imutáveis (valor/lado/lançamento). Use estorno.
+CONTEXT:  PL/pgSQL function financas.tg_partidas_imutavel() line 8 at RAISE
+── T8: UPDATE direto da conta (sem trilha) → deve falhar
+psql:tests/2_integridade.sql:64: ERROR:  Troca de conta só via financas.reclassificar() (gera trilha).
+CONTEXT:  PL/pgSQL function financas.tg_partidas_imutavel() line 12 at RAISE
+── T9: UPDATE da data de competência → deve falhar
+psql:tests/2_integridade.sql:66: ERROR:  Datas, tipo e vínculos do lançamento são imutáveis. Use estorno.
+CONTEXT:  PL/pgSQL function financas.tg_lancamentos_imutavel() line 12 at RAISE
+── T10: DELETE como superusuário (bypass de RLS) → trigger ainda bloqueia
+psql:tests/2_integridade.sql:69: ERROR:  Exclusão de partidas é proibida. Use financas.estornar().
+CONTEXT:  PL/pgSQL function financas.tg_partidas_imutavel() line 4 at RAISE
+── T11: intruso tenta lançar na família alheia → deve falhar (RLS)
+psql:tests/2_integridade.sql:87: ERROR:  new row violates row-level security policy for table "lancamentos"
+CONTEXT:  SQL statement "INSERT INTO financas.lancamentos (familia_id, tipo, data_competencia, data_pagamento, descricao,
+                                    observacao, fatura_id, id_externo, conta_origem_id)
+  VALUES (v_fam, v_tipo, v_comp, CASE WHEN v_desdobra THEN NULL ELSE v_pag END, p->>'descricao',
+          p->>'observacao', nullif(p->>'fatura_id','')::uuid, p->>'id_externo',
+          nullif(p->>'conta_origem_id','')::uuid)
+  RETURNING id"
+PL/pgSQL function financas.registrar(jsonb) line 24 at SQL statement
+ adicionar_membro 
+------------------
+ 
+(1 row)
+
+── T12: membro somente-leitura tenta lançar → deve falhar (RLS)
+psql:tests/2_integridade.sql:97: ERROR:  new row violates row-level security policy for table "lancamentos"
+CONTEXT:  SQL statement "INSERT INTO financas.lancamentos (familia_id, tipo, data_competencia, data_pagamento, descricao,
+                                    observacao, fatura_id, id_externo, conta_origem_id)
+  VALUES (v_fam, v_tipo, v_comp, CASE WHEN v_desdobra THEN NULL ELSE v_pag END, p->>'descricao',
+          p->>'observacao', nullif(p->>'fatura_id','')::uuid, p->>'id_externo',
+          nullif(p->>'conta_origem_id','')::uuid)
+  RETURNING id"
+PL/pgSQL function financas.registrar(jsonb) line 24 at SQL statement
+PL/pgSQL function financas.lancar_rapido(uuid,numeric,uuid,uuid,text,date,integer,date) line 14 at RETURN
+psql:tests/2_integridade.sql:132: NOTICE:  ✔ T1–T5: banco rejeitou desbalanceado, perna única, sintética e datas divergentes (nada gravado)
+psql:tests/2_integridade.sql:132: NOTICE:  ✔ T6–T10: DELETE/UPDATE bloqueados (inclusive para superusuário)
+psql:tests/2_integridade.sql:132: NOTICE:  ✔ reclassificação feita por função, com trilha (conta anterior → nova, motivo, usuário)
+psql:tests/2_integridade.sql:132: NOTICE:  ✔ estorno: lançamento espelho, original preservado e marcado
+psql:tests/2_integridade.sql:132: NOTICE:  ✔ competência × caixa: receita em NOV (DRE), entrada em DEZ (fluxo, categoria Salário), Valores a receber em 30/11, balanço fecha
+psql:tests/2_integridade.sql:132: NOTICE:  ✔ RLS: intruso vê 0 lançamentos e não grava; membro leitura vê e não grava
+
+════════ 3_cartao.sql ════════
+            lancar_rapido             
+--------------------------------------
+ ed30b86c-4e54-4711-a4b3-fcf9dddc804f
+(1 row)
+
+── Faturas após compras
+  ref  |  fecha   |  vence   | saldo_anterior |  itens  | encargos | total_fatura | total_pago | saldo_aberto |    situacao     
+-------+----------+----------+----------------+---------+----------+--------------+------------+--------------+-----------------
+ 12/26 | 25/11/26 | 05/12/26 |           0.00 | 1000.00 |     0.00 |      1000.00 |       0.00 |         0.00 | rolada_rotativo
+ 01/27 | 25/12/26 | 05/01/27 |        1000.00 |  733.34 |     0.00 |      1733.34 |       0.00 |      1733.34 | fechada
+ 02/27 | 25/01/27 | 05/02/27 |           0.00 |  633.33 |     0.00 |       633.33 |       0.00 |       633.33 | aberta
+ 03/27 | 25/02/27 | 05/03/27 |           0.00 |  633.33 |     0.00 |       633.33 |       0.00 |       633.33 | aberta
+ 04/27 | 25/03/27 | 05/04/27 |           0.00 |  300.00 |     0.00 |       300.00 |       0.00 |       300.00 | aberta
+(5 rows)
+
+── Parcelas da TV (resto de centavos na 1ª)
+ numero | total_parcelas | valor  | fatura 
+--------+----------------+--------+--------
+      1 |              3 | 333.34 | 01/27
+      2 |              3 | 333.33 | 02/27
+      3 |              3 | 333.33 | 03/27
+(3 rows)
+
+ concilia 
+----------
+ 
+(1 row)
+
+             pagar_fatura             
+--------------------------------------
+ 384c0584-9d3a-4cba-b72b-98ea848dbe9f
+(1 row)
+
+            lancar_encargo            
+--------------------------------------
+ 2ff394e2-eb8f-4bb7-9037-ed02423d7980
+(1 row)
+
+ concilia 
+----------
+ 
+(1 row)
+
+── Após pagamento parcial + juros (hoje = 05/01/2027)
+  ref  | saldo_anterior |  itens  | encargos | total_fatura | total_pago | saldo_aberto | rolado |    situacao     
+-------+----------------+---------+----------+--------------+------------+--------------+--------+-----------------
+ 12/26 |           0.00 | 1000.00 |     0.00 |      1000.00 |     400.00 |         0.00 | t      | rolada_rotativo
+ 01/27 |         600.00 |  733.34 |    72.30 |      1405.64 |       0.00 |      1405.64 | f      | fechada
+ 02/27 |           0.00 |  633.33 |     0.00 |       633.33 |       0.00 |       633.33 | f      | aberta
+ 03/27 |           0.00 |  633.33 |     0.00 |       633.33 |       0.00 |       633.33 | f      | aberta
+ 04/27 |           0.00 |  300.00 |     0.00 |       300.00 |       0.00 |       300.00 | f      | aberta
+(5 rows)
+
+── E1: ajustar parcelas da geladeira para soma 1.100 (≠ 1.200) → deve falhar
+psql:tests/3_cartao.sql:69: ERROR:  Soma das parcelas (1100.00) ≠ valor lançado no cartão (1200.00)
+CONTEXT:  PL/pgSQL function financas.verificar_parcelas(uuid) line 15 at RAISE
+SQL statement "SELECT financas.verificar_parcelas(coalesce(NEW.lancamento_id, OLD.lancamento_id))"
+PL/pgSQL function financas.tg_parcelas() line 3 at PERFORM
+── E2: mover parcela para fatura já paga (dez) → deve falhar
+psql:tests/3_cartao.sql:71: ERROR:  Fatura já possui pagamento; não é possível incluir/alterar parcelas nela
+CONTEXT:  PL/pgSQL function financas.tg_parcelas_fatura() line 8 at RAISE
+SQL function "mover_parcela" statement 1
+ ajustar_parcelas 
+------------------
+ 
+(1 row)
+
+ concilia 
+----------
+ 
+(1 row)
+
+ concilia 
+----------
+ 
+(1 row)
+
+── Parcelas da geladeira após antecipação
+ numero | valor  | antecipada | fatura 
+--------+--------+------------+--------
+      1 | 400.00 | f          | 01/27
+      2 | 300.00 | f          | 02/27
+      3 | 300.00 | t          | 01/27
+      4 | 200.00 | t          | 01/27
+(4 rows)
+
+ concilia 
+----------
+ 
+(1 row)
+
+── Faturas finais
+  ref  | saldo_anterior |  itens  | encargos | total_fatura | total_pago | saldo_aberto | rolado |    situacao     
+-------+----------------+---------+----------+--------------+------------+--------------+--------+-----------------
+ 12/26 |           0.00 | 1000.00 |     0.00 |      1000.00 |     400.00 |         0.00 | t      | rolada_rotativo
+ 01/27 |         600.00 | 1333.34 |    47.30 |      1980.64 |       0.00 |      1980.64 | f      | fechada
+ 02/27 |           0.00 |  633.33 | -1000.00 |      -366.67 |       0.00 |      -366.67 | f      | aberta
+ 03/27 |           0.00 |  333.33 |     0.00 |       333.33 |       0.00 |       333.33 | f      | aberta
+ 04/27 |           0.00 |    0.00 |     0.00 |         0.00 |       0.00 |         0.00 | f      | aberta
+(5 rows)
+
+── Itens da fatura de janeiro (drill-down)
+     origem     |              descricao               | numero | total_parcelas | antecipada | valor  
+----------------+--------------------------------------+--------+----------------+------------+--------
+ antecipacao    | Desconto por antecipação de parcelas |        |                |            | -25.00
+ encargo_cartao | Juros do rotativo                    |        |                |            |  72.30
+ parcela        | Geladeira (4x)                       |      1 |              4 | f          | 400.00
+ parcela        | Geladeira (4x)                       |      3 |              4 | t          | 300.00
+ parcela        | Geladeira (4x)                       |      4 |              4 | t          | 200.00
+ parcela        | Mercado no dia do fechamento         |      1 |              1 | f          | 100.00
+ parcela        | TV (3x)                              |      1 |              3 | f          | 333.34
+(7 rows)
+
+psql:tests/3_cartao.sql:126: NOTICE:  ✔ fechamento 25 / vencimento 5 do mês seguinte calculados corretamente
+psql:tests/3_cartao.sql:126: NOTICE:  ✔ compra no dia do fechamento entra na fatura seguinte
+psql:tests/3_cartao.sql:126: NOTICE:  ✔ 1.000 em 3x = 333,34 + 333,33 + 333,33
+psql:tests/3_cartao.sql:126: NOTICE:  ✔ pagamento parcial: 600 rolam como saldo anterior; juros e desconto entram como encargos
+psql:tests/3_cartao.sql:126: NOTICE:  ✔ edição de parcelas (soma preservada), bloqueio em fatura paga, antecipação das últimas com desconto
+psql:tests/3_cartao.sql:126: NOTICE:  ✔ estorno de compra parcelada: crédito na fatura, razão = Σ faturas = 1.947,30; balanço fecha
+
+════════ 4_investimentos.sql ════════
+── usuário comum tentando gravar CDI → deve falhar
+psql:tests/4_investimentos.sql:19: ERROR:  permission denied for function upsert_cdi
+            marcar_posicao            
+--------------------------------------
+ 3193d03c-d80f-49ab-9bce-e2cae7126bb2
+(1 row)
+
+            marcar_posicao            
+--------------------------------------
+ 1f80a15e-1148-41d1-b30e-a054bcb1843d
+(1 row)
+
+            marcar_posicao            
+--------------------------------------
+ 1e1844c9-1736-43ea-8c5a-5120f08919bb
+(1 row)
+
+            marcar_posicao            
+--------------------------------------
+ ffde36ae-37ae-4189-a302-cf6e84fe409d
+(1 row)
+
+── CDI acumulado dez/26 (01/12 → 31/12)
+ dias_uteis | cdi_pct  
+------------+----------
+         21 | 1.055267
+(1 row)
+
+── Painel de investimentos em 31/12/2026
+         nome          | periodo | valor_final | ganho  | ret_bruto_pct | ret_liq_pct | cdi_pct | pct_cdi_bruto | pct_cdi_liq 
+-----------------------+---------+-------------+--------+---------------+-------------+---------+---------------+-------------
+ LCA 95% CDI           | inicio  |    10100.23 | 100.23 |        1.0023 |      1.0023 |  1.0553 |         94.98 |       94.98
+ CDB Liquidez 100% CDI | inicio  |    10105.53 | 105.53 |        1.0553 |      0.8179 |  1.0553 |        100.00 |       77.51
+ CDB 110% CDI 2028     | inicio  |    10116.14 | 116.14 |        1.1614 |      0.9001 |  1.0553 |        110.06 |       85.30
+ Carteira              | inicio  |    30321.90 | 321.90 |        1.0730 |      0.9068 |  1.0553 |        101.68 |       85.93
+(4 rows)
+
+── Tributos estimados (resgate hipotético)
+       quando       | valor_bruto |  custo   | rendimento |  iof  |  ir   | valor_liquido 
+--------------------+-------------+----------+------------+-------+-------+---------------
+ em 20/12 (19 dias) |    10070.23 | 10000.00 |      70.23 | 25.28 | 10.11 |      10034.84
+ em 31/12 (30 dias) |    10105.53 | 10000.00 |     105.53 |  0.00 | 23.74 |      10081.79
+ LCA 31/12 (isenta) |    10100.23 | 10000.00 |     100.23 |  0.00 |  0.00 |      10100.23
+(3 rows)
+
+psql:tests/4_investimentos.sql:86: NOTICE:  ✔ faixas: IR 22,5/20/17,5/15 nos limites 180/360/720; IOF 96% (1 dia) → 3% (29) → 0 (30)
+psql:tests/4_investimentos.sql:86: NOTICE:  ✔ % do CDI: 100% → ~100, 110% → ~110 (líquido < bruto), LCA 95% isenta (líquido = bruto)
+psql:tests/4_investimentos.sql:86: NOTICE:  ✔ resgate em 19 dias: IOF 36% do rendimento; IR 22,5% sobre rendimento líquido de IOF
+psql:tests/4_investimentos.sql:86: NOTICE:  ✔ resgate contabilizado (bruto, IR na DRE, líquido no caixa); balanço fecha
+
+════════ 5_categorizacao_importacao.sql ════════
+            lancar_rapido             
+--------------------------------------
+ 40c53ec1-9911-475d-9db2-c74e1cb3aebd
+(1 row)
+
+            lancar_rapido             
+--------------------------------------
+ d786ea68-cc48-4c8e-a3b4-1d811e02cc35
+(1 row)
+
+            lancar_rapido             
+--------------------------------------
+ b76843ca-1b0f-4e72-8491-f50154bce6b4
+(1 row)
+
+── Regras com prioridade: "UBER EATS" (10) antes de "UBER" (20)
+       d        |           nome            | origem 
+----------------+---------------------------+--------
+ UBER *EATS 123 | Delivery                  | regra
+ Uber Trip      | Aplicativos de transporte | regra
+(2 rows)
+
+── Regra retroativa: reclassifica histórico com log
+ n_eats | n_uber 
+--------+--------
+      1 |      2
+(1 row)
+
+     descricao     |         categoria         
+-------------------+---------------------------
+ UBER *TRIP 12/11  | Aplicativos de transporte
+ UBER *TRIP 15/11  | Aplicativos de transporte
+ UBER *EATS PEDIDO | Delivery
+(3 rows)
+
+── Aprendizado: "PADARIA PAO QUENTE" lançada 4x em Mercado; 2 corrigidas em massa para Padaria e açougue
+            lancar_rapido             
+--------------------------------------
+ 802ec87f-1ea0-4fa1-b2b2-7ed95d59af32
+(1 row)
+
+            lancar_rapido             
+--------------------------------------
+ 34fc94ce-d7b9-430a-bfd3-24be82209faa
+(1 row)
+
+   edição em massa: 2 lançamentos → Padaria e açougue
+ n_massa 
+---------
+       2
+(1 row)
+
+       nome        |  origem   | confianca 
+-------------------+-----------+-----------
+ Padaria e açougue | historico |      0.75
+(1 row)
+
+── Importação CSV (sem FITID): 4 linhas, 1 duplicata interna legítima (2 cafés iguais no mesmo dia)
+    data    |  valor   |     descricao     |  status  |         sugestao          | origem_sugestao 
+------------+----------+-------------------+----------+---------------------------+-----------------
+ 2026-12-05 | 15000.00 | SALARIO EMPRESA X | pendente |                           | 
+ 2026-12-10 |    -9.50 | CAFE DO PONTO     | pendente |                           | 
+ 2026-12-10 |    -9.50 | CAFE DO PONTO     | pendente |                           | 
+ 2026-12-11 |   -35.00 | Uber *Trip 11/12  | pendente | Aplicativos de transporte | regra
+(4 rows)
+
+ confirmados 
+-------------
+           4
+(1 row)
+
+── Reimportar o MESMO arquivo → tudo duplicado
+ total | novas | duplicadas 
+-------+-------+------------
+     4 |     0 |          4
+(1 row)
+
+── OFX do cartão (FITID) + pagamento de fatura no extrato bancário
+ confirmar_importacao 
+----------------------
+                    3
+(1 row)
+
+ confirmar_importacao 
+----------------------
+                    1
+(1 row)
+
+── Arquivo inválido (data impossível) → lote inteiro rejeitado com a linha do erro
+psql:tests/5_categorizacao_importacao.sql:85: ERROR:  Linha 2: data ou valor inválido ({"data": "2026-13-45", "valor": -1, "descricao": "ruim"})
+CONTEXT:  PL/pgSQL function financas.importar_extrato(uuid,uuid,text,text,jsonb) line 22 at RAISE
+── Valor zero → rejeitado
+psql:tests/5_categorizacao_importacao.sql:87: ERROR:  Linha 1: data, valor (≠ 0) e descrição são obrigatórios
+CONTEXT:  PL/pgSQL function financas.importar_extrato(uuid,uuid,text,text,jsonb) line 25 at RAISE
+psql:tests/5_categorizacao_importacao.sql:119: NOTICE:  ✔ regras avaliadas por prioridade (Uber Eats → Delivery antes de Uber → Aplicativos)
+psql:tests/5_categorizacao_importacao.sql:119: NOTICE:  ✔ aplicação retroativa opcional reclassificou 3 lançamentos com log (origem = regra)
+psql:tests/5_categorizacao_importacao.sql:119: NOTICE:  ✔ edição em massa com log; sugestão aprendida das correções (2 corrigidos × 3 > 2 originais)
+psql:tests/5_categorizacao_importacao.sql:119: NOTICE:  ✔ importação: deduplicação por FITID/hash (reimportar = 0 novas), sugestão de categoria por regra
+psql:tests/5_categorizacao_importacao.sql:119: NOTICE:  ✔ OFX de cartão: compras, estorno como crédito na fatura (145,00) e pagamento no extrato quitou a fatura
+psql:tests/5_categorizacao_importacao.sql:119: NOTICE:  ✔ arquivo inválido/valor zero rejeitados sem gravar nada
+
+✅ TODOS OS TESTES PASSARAM

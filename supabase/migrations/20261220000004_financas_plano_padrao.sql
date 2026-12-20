@@ -257,7 +257,7 @@ BEGIN
     RAISE EXCEPTION 'Apenas o titular pode adicionar membros';
   END IF;
   SELECT id INTO v_user FROM auth.users WHERE lower(email) = lower(p_email);
-  IF v_user IS NULL THEN RAISE EXCEPTION 'Usuário % ainda não tem cadastro', p_email; END IF;
+  IF v_user IS NULL THEN RAISE EXCEPTION 'Não foi possível adicionar este membro. Peça que a pessoa crie a conta e tente de novo.'; END IF;
   INSERT INTO financas.membros (familia_id, user_id, papel) VALUES (p_familia, v_user, p_papel)
   ON CONFLICT (familia_id, user_id) DO UPDATE SET papel = EXCLUDED.papel;
 END $$;

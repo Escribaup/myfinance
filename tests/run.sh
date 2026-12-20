@@ -18,6 +18,7 @@ INSERT INTO investimentos.carteira (classe_ativo, descricao, valor_atual, data_s
 GRANT USAGE ON SCHEMA investimentos TO authenticated;"
 for f in supabase/migrations/*.sql; do
   case "$f" in *.down.sql) continue;; esac
+  case "$f" in *.down.sql) continue;; esac
   echo "▶ migration $(basename "$f")"; $P -f "$f"
 done
 for t in tests/[1-9]*.sql; do

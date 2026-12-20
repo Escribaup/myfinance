@@ -68,6 +68,10 @@ Categorias gerenciais **só de fluxo** (não existem como contas de resultado): 
 | I9 | Ativo = Passivo + PL em qualquer data | Consequência de I1; linha `T.CHK` do `balanco()` |
 | I10 | Reclassificação só pela função, com trilha | GUC `financas.reclassificando` + política INSERT condicionada |
 | I11 | Isolamento por família | RLS em todas as tabelas; `eh_membro()`/`pode_editar()` SECURITY DEFINER; views `security_invoker` |
+| I12 | Usuário do app só grava em lançamentos, partidas, parcelas, faturas e posições **pelas RPCs** | Trigger `a00_rpc` exige a GUC local `financas.rpc`, ligada por cada RPC de escrita; o PostgREST não expõe `set_config` (migration 0008) |
+| I13 | Partidas só entram na **transação que criou o lançamento** | `created_at` forçado para `now()`; trigger `a01_mesma_transacao` |
+| I14 | Fatura: datas, referência e cartão imutáveis; fatura com movimento não é excluída | `tg_faturas_imutavel` |
+| I15 | Reclassificação só entre contas de mesma natureza (receita↔receita, despesa↔despesa, despesa↔bens); nunca em lançamento estornado | `reclassificar()` |
 
 ## 4. Regras de lançamento
 
@@ -90,7 +94,9 @@ Categorias gerenciais **só de fluxo** (não existem como contas de resultado): 
 
 **Fatura.** `total = saldo_anterior + itens (parcelas) + encargos − pagamentos`. O **saldo anterior (rotativo)** só existe se a fatura anterior **venceu** sem quitação; ele rola para a seguinte e a anterior passa a "rolada para o rotativo". Situações: aberta, fechada, vencida, paga, paga parcial, rolada, sem saldo.
 
-**Edição de parcelas** (sem violar imutabilidade, porque a parcela é sub-razão, não partida): `mover_parcela` (para outra fatura sem pagamento), `ajustar_parcelas` (redistribuir valores mantendo a soma), `antecipar_parcelas` (as últimas N, para a fatura aberta, com desconto opcional).
+**Estorno de compra parcelada:** as parcelas ainda não cobradas (faturas posteriores, sem pagamento) são trazidas para a fatura do estorno, onde se anulam com o crédito; o previsto das faturas futuras zera.
+
+**Edição de parcelas** (sem violar imutabilidade, porque a parcela é sub-razão, não partida): `mover_parcela` (para outra fatura do mesmo cartão, sem pagamento, que feche depois da compra), `ajustar_parcelas` (redistribuir valores mantendo a soma), `antecipar_parcelas` (as últimas N, para a fatura aberta, com desconto opcional).
 
 ## 5. Demonstrações
 
@@ -130,7 +136,7 @@ Fatura vencendo em ≤ 7 dias · fatura vencida · limite do cartão ≥ 80% · 
 
 ## 9. Investimentos × CDI — fórmulas
 
-**Fonte do CDI.** Série SGS 12 do Banco Central, "Taxa de juros – CDI", em % ao dia, só dias úteis¹. Carga pela Edge Function `supabase/functions/sync-cdi` (janelas ≤ 365 dias com `dataInicial`/`dataFinal`; reprocessa os últimos 5 dias; `upsert_cdi` só para `service_role`). Agendar com `pg_cron` diariamente às 10h.
+**Fonte do CDI.** Série SGS 12 do Banco Central, "Taxa de juros – CDI", em % ao dia, só dias úteis¹. Carga pela Edge Function `supabase/functions/sync-cdi` (janelas ≤ 365 dias com `dataInicial`/`dataFinal`; reprocessa os últimos 5 dias; exige o cabeçalho `x-sync-secret` = segredo `SYNC_CDI_SECRET`; `upsert_cdi` só para `service_role`). Agendar com `pg_cron` diariamente às 10h.
 
 **CDI acumulado** entre as datas *i* e *f* (exclusivo em *f*), a um percentual *p* do CDI:
 
@@ -167,7 +173,7 @@ O schema `investimentos` **não é compatível** para reuso direto: não tem `us
 
 Ponte adotada (migration `0007`, criada só se `investimentos.carteira` existir no mesmo banco):
 
-- `importar_carteira_legado(familia, somente_previa := true)` — prévia linha a linha (destino e ação); com `false`, cria um ativo por posição e um lançamento de **abertura** (D investimento / C Patrimônio de abertura) na data do snapshot, além da posição inicial.
+- `importar_carteira_legado(familia, somente_previa := true)` — **só `service_role`** (o legado não tem dono, então um usuário comum não pode lê-lo; o administrador indica a família de destino). Prévia linha a linha (destino e ação); com `false`, cria um ativo por posição e um lançamento de **abertura** (D investimento / C Patrimônio de abertura) na data do snapshot, além da posição inicial.
 - Idempotente: `ativos.origem_legado` guarda o id da linha legada; segunda execução devolve "já importado".
 - Classificação: descrição com cofrinho/caixinha/liquidez/selic → 1.1.2 (liquidez); demais → 1.2.1 (LP); LCA/LCI → regime isento; `caixa` é ignorado (deve ser lançado no disponível).
 - O legado **não é alterado**. Depois da importação, a fonte de verdade passa a ser `financas`.
@@ -194,9 +200,9 @@ Ponte adotada (migration `0007`, criada só se `investimentos.carteira` existir 
 
 ## 12. Deploy e reversão
 
-- **UP**: aplicar `0001` a `0007` em ordem (Supabase CLI `supabase db push` ou `apply_migration`). Expor o schema `financas` na API (Settings → API → Exposed schemas) ou criar wrappers em `public`.
+- **UP**: aplicar `0001` a `0008` em ordem (Supabase CLI `supabase db push` ou `apply_migration`). Expor o schema `financas` na API (Settings → API → Exposed schemas) ou criar wrappers em `public`.
 - **DOWN**: `20261220000001_financas_core.down.sql` → `DROP SCHEMA financas CASCADE` (destrutivo; fazer `pg_dump -n financas` antes). Não toca no `investimentos` legado.
-- **Testes locais**: `tests/run.sh` (Postgres 16; cria o banco `financas_test`, aplica stubs de `auth`, migrations e as 6 suítes).
+- **Testes locais**: `tests/run.sh` (Postgres 16; cria o banco `financas_test`, aplica stubs de `auth`, migrations e as 7 suítes).
 
 ───────────────────────────────────────
 **NOTAS E VERIFICAÇÃO** (detalhes em `docs/fact-check.md`)

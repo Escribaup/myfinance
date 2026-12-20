@@ -111,6 +111,7 @@ CREATE OR REPLACE FUNCTION financas.reclassificar_lancamentos(p_lancamentos uuid
 RETURNS int LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE v_partidas uuid[]; v_sem int;
 BEGIN
+  PERFORM set_config('financas.rpc', 'on', true);  -- portão: escrita só via RPC (0008)
   SELECT array_agg(financas.partida_categoria(x)) FILTER (WHERE financas.partida_categoria(x) IS NOT NULL),
          count(*) FILTER (WHERE financas.partida_categoria(x) IS NULL)
     INTO v_partidas, v_sem FROM unnest(p_lancamentos) x;
@@ -126,6 +127,7 @@ CREATE OR REPLACE FUNCTION financas.aplicar_regra(p_regra uuid, p_retroativo boo
 RETURNS int LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE r financas.regras; v_ids uuid[]; v_n int := 0;
 BEGIN
+  PERFORM set_config('financas.rpc', 'on', true);  -- portão: escrita só via RPC (0008)
   SELECT * INTO r FROM financas.regras WHERE id = p_regra;
   IF NOT FOUND THEN RAISE EXCEPTION 'Regra não encontrada'; END IF;
   IF NOT p_retroativo THEN RETURN 0; END IF;
@@ -213,6 +215,7 @@ RETURNS uuid LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE v_imp uuid; e jsonb; i int := 0; v_data date; v_valor numeric; v_desc text; v_ext text;
         v_ord int; v_dup boolean; s record; v_sub financas.subtipo_conta;
 BEGIN
+  PERFORM set_config('financas.rpc', 'on', true);  -- portão: escrita só via RPC (0008)
   SELECT subtipo INTO v_sub FROM financas.contas WHERE id = p_conta AND familia_id = p_familia;
   IF v_sub IS NULL OR v_sub NOT IN ('disponivel','cartao') THEN
     RAISE EXCEPTION 'Importe para uma conta disponível ou de cartão';
@@ -270,6 +273,7 @@ RETURNS int LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE im financas.importacoes; it financas.importacao_itens; v_conta uuid; v_dest financas.contas;
         v_fin financas.contas; v_l uuid; v_n int := 0; v_aj jsonb; v_cartao uuid; v_fat uuid; v_cart_dest uuid;
 BEGIN
+  PERFORM set_config('financas.rpc', 'on', true);  -- portão: escrita só via RPC (0008)
   SELECT * INTO im FROM financas.importacoes WHERE id = p_importacao FOR UPDATE;
   IF im.status <> 'revisao' THEN RAISE EXCEPTION 'Importação já %', im.status; END IF;
   SELECT * INTO v_fin FROM financas.contas WHERE id = im.conta_id;

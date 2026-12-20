@@ -5,7 +5,11 @@
 // Agendamento sugerido (pg_cron, dias úteis às 09:15 BRT):
 //   select cron.schedule('sync-cdi', '15 12 * * 1-5',
 //     $$ select net.http_post(url := '<SUPABASE_URL>/functions/v1/sync-cdi',
-//        headers := jsonb_build_object('Authorization', 'Bearer ' || '<SERVICE_ROLE_KEY>')) $$);
+//        headers := jsonb_build_object('x-sync-secret', '<SYNC_CDI_SECRET>')) $$);
+//
+// Segurança: a função só roda com o cabeçalho x-sync-secret igual ao segredo
+// SYNC_CDI_SECRET (supabase secrets set SYNC_CDI_SECRET=...). A anon key sozinha
+// não basta. Deploy com --no-verify-jwt, porque quem autentica é o segredo.
 //
 // Parâmetros opcionais (query string): ?desde=AAAA-MM-DD  (carga histórica)
 // A API SGS exige dataInicial/dataFinal para séries diárias e limita a janela;
@@ -36,7 +40,20 @@ async function buscarJanela(ini: Date, fim: Date, tentativas = 3): Promise<Ponto
   return [];
 }
 
+function segredoConfere(recebido: string | null): boolean {
+  const esperado = Deno.env.get("SYNC_CDI_SECRET") ?? "";
+  if (!esperado || !recebido || recebido.length !== esperado.length) return false;
+  let diff = 0; // comparação em tempo constante
+  for (let i = 0; i < esperado.length; i++) diff |= esperado.charCodeAt(i) ^ recebido.charCodeAt(i);
+  return diff === 0;
+}
+
 Deno.serve(async (req) => {
+  if (!segredoConfere(req.headers.get("x-sync-secret"))) {
+    return new Response(JSON.stringify({ ok: false, erro: "não autorizado" }), {
+      status: 401, headers: { "Content-Type": "application/json" },
+    });
+  }
   try {
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
       db: { schema: "financas" },
@@ -44,6 +61,9 @@ Deno.serve(async (req) => {
     const qs = new URL(req.url).searchParams;
     let ini: Date;
     if (qs.get("desde")) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(qs.get("desde")!)) {
+        return new Response(JSON.stringify({ ok: false, erro: "desde deve ser AAAA-MM-DD" }), { status: 400 });
+      }
       ini = new Date(qs.get("desde")! + "T00:00:00Z");
     } else {
       const { data } = await supabase.from("cdi_diario").select("data").order("data", { ascending: false }).limit(1);

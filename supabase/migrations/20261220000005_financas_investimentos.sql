@@ -110,6 +110,7 @@ CREATE OR REPLACE FUNCTION financas.criar_ativo(
 RETURNS uuid LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE v_conta uuid; v_id uuid;
 BEGIN
+  PERFORM set_config('financas.rpc', 'on', true);  -- portão: escrita só via RPC (0008)
   v_conta := financas.criar_conta(p_familia, CASE WHEN p_liquidez_diaria THEN '1.1.2' ELSE '1.2.1' END, p_nome,
                CASE WHEN p_liquidez_diaria THEN 'investimento_liquidez' ELSE 'investimento_lp' END::financas.subtipo_conta);
   INSERT INTO financas.ativos (familia_id, conta_id, nome, tipo, emissor, indexador, taxa_contratada, regime_ir, data_inicio, vencimento)
@@ -125,6 +126,7 @@ CREATE OR REPLACE FUNCTION financas.aplicar(p_ativo uuid, p_data date, p_valor n
 RETURNS uuid LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE a financas.ativos;
 BEGIN
+  PERFORM set_config('financas.rpc', 'on', true);  -- portão: escrita só via RPC (0008)
   SELECT * INTO a FROM financas.ativos WHERE id = p_ativo;
   RETURN financas.registrar(jsonb_build_object('familia_id', a.familia_id, 'data_competencia', p_data,
     'descricao', 'Aplicação ' || a.nome,
@@ -137,6 +139,7 @@ CREATE OR REPLACE FUNCTION financas.marcar_posicao(p_ativo uuid, p_data date, p_
 RETURNS uuid LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE a financas.ativos; v_saldo numeric; v_delta numeric; v_l uuid; v_rend uuid;
 BEGIN
+  PERFORM set_config('financas.rpc', 'on', true);  -- portão: escrita só via RPC (0008)
   SELECT * INTO a FROM financas.ativos WHERE id = p_ativo;
   SELECT saldo INTO v_saldo FROM financas.saldos(a.familia_id, p_data) WHERE conta_id = a.conta_id;
   v_delta := p_valor_bruto - v_saldo;
@@ -151,7 +154,8 @@ BEGIN
   END IF;
   INSERT INTO financas.posicoes (familia_id, ativo_id, data, valor_bruto, lancamento_id)
   VALUES (a.familia_id, p_ativo, p_data, p_valor_bruto, v_l)
-  ON CONFLICT (ativo_id, data) DO UPDATE SET valor_bruto = EXCLUDED.valor_bruto;
+  ON CONFLICT (ativo_id, data) DO UPDATE SET valor_bruto = EXCLUDED.valor_bruto,
+    lancamento_id = coalesce(EXCLUDED.lancamento_id, financas.posicoes.lancamento_id);
   RETURN v_l;
 END $$;
 
@@ -161,6 +165,7 @@ CREATE OR REPLACE FUNCTION financas.resgatar(p_ativo uuid, p_data date, p_bruto 
 RETURNS uuid LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE a financas.ativos; v_p jsonb;
 BEGIN
+  PERFORM set_config('financas.rpc', 'on', true);  -- portão: escrita só via RPC (0008)
   SELECT * INTO a FROM financas.ativos WHERE id = p_ativo;
   v_p := jsonb_build_array(
     jsonb_build_object('conta_id', p_conta_destino, 'debito', p_bruto - coalesce(p_ir,0) - coalesce(p_iof,0)),
@@ -287,6 +292,7 @@ CREATE OR REPLACE FUNCTION financas.upsert_cdi(p_serie jsonb)
 RETURNS int LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE v_n int;
 BEGIN
+  PERFORM set_config('financas.rpc', 'on', true);  -- portão: escrita só via RPC (0008)
   -- Autorização por GRANT: só service_role (Edge Function) executa.
   INSERT INTO financas.cdi_diario (data, taxa)
   SELECT to_date(e->>'data', 'DD/MM/YYYY'), replace(e->>'valor', ',', '.')::numeric

@@ -5,6 +5,7 @@
 ▶ migration 20261220000005_financas_investimentos.sql
 ▶ migration 20261220000006_financas_categorizacao_importacao.sql
 ▶ migration 20261220000007_financas_ponte_legado.sql
+▶ migration 20261220000008_financas_endurecimento.sql
 
 ════════ 1_caso_b.sql ════════
 ── Lançamentos (Σ D = Σ C por lançamento) ──
@@ -123,81 +124,81 @@ psql:tests/1_caso_b.sql:143: NOTICE:  ══ CASO B: 100% APROVADO ══
 
 ════════ 2_integridade.sql ════════
 ── T1: lançamento desbalanceado (D 100 / C 90) inserido direto nas tabelas → COMMIT deve falhar
-psql:tests/2_integridade.sql:25: ERROR:  Lançamento #6 "Desbalanceado" desbalanceado: débitos 100.00 ≠ créditos 90.00
+psql:tests/2_integridade.sql:27: ERROR:  Lançamento #6 "Desbalanceado" desbalanceado: débitos 100.00 ≠ créditos 90.00
 CONTEXT:  PL/pgSQL function financas.verificar_balanceamento(uuid) line 13 at RAISE
 SQL statement "SELECT financas.verificar_balanceamento(NEW.id)"
 PL/pgSQL function financas.tg_balanceamento() line 4 at PERFORM
 ── T2: lançamento com uma única partida → COMMIT deve falhar
-psql:tests/2_integridade.sql:32: ERROR:  Lançamento #7 "Uma perna só" precisa de ao menos 2 partidas (tem 1)
+psql:tests/2_integridade.sql:36: ERROR:  Lançamento #7 "Uma perna só" precisa de ao menos 2 partidas (tem 1)
 CONTEXT:  PL/pgSQL function financas.verificar_balanceamento(uuid) line 9 at RAISE
 SQL statement "SELECT financas.verificar_balanceamento(NEW.id)"
 PL/pgSQL function financas.tg_balanceamento() line 4 at PERFORM
 ── T3: registrar() via RPC desbalanceado → deve falhar
-psql:tests/2_integridade.sql:36: ERROR:  Lançamento #8 "RPC desbal" desbalanceado: débitos 100.00 ≠ créditos 99.99
+psql:tests/2_integridade.sql:40: ERROR:  Lançamento #8 "RPC desbal" desbalanceado: débitos 100.00 ≠ créditos 99.99
 CONTEXT:  PL/pgSQL function financas.verificar_balanceamento(uuid) line 13 at RAISE
 SQL statement "SELECT financas.verificar_balanceamento(NEW.id)"
 PL/pgSQL function financas.tg_balanceamento() line 4 at PERFORM
 ── T4: partida em conta sintética (5.02 Alimentação) → deve falhar
-psql:tests/2_integridade.sql:40: ERROR:  Conta 5.02 (Alimentação) é sintética: só contas analíticas recebem partidas
+psql:tests/2_integridade.sql:44: ERROR:  Conta 5.02 (Alimentação) é sintética: só contas analíticas recebem partidas
 CONTEXT:  PL/pgSQL function financas.tg_partidas_validar() line 11 at RAISE
 SQL statement "INSERT INTO financas.partidas (lancamento_id, familia_id, conta_id, debito, credito, historico)
       VALUES (v_l1, v_fam, v_conta.id, v_d, v_c, v_item->>'historico')"
-PL/pgSQL function financas.registrar(jsonb) line 56 at SQL statement
+PL/pgSQL function financas.registrar(jsonb) line 57 at SQL statement
 ── T5: disponível com data_pagamento ≠ competência inserido direto → COMMIT deve falhar
-psql:tests/2_integridade.sql:48: ERROR:  Lançamento #10 movimenta disponível: data_pagamento (2026-12-05) deve ser igual à data_competencia (2026-11-30). Use financas.registrar() para desdobrar via contas a receber/pagar.
+psql:tests/2_integridade.sql:54: ERROR:  Lançamento #10 movimenta disponível: data_pagamento (2026-12-05) deve ser igual à data_competencia (2026-11-30). Use financas.registrar() para desdobrar via contas a receber/pagar.
 CONTEXT:  PL/pgSQL function financas.verificar_balanceamento(uuid) line 20 at RAISE
 SQL statement "SELECT financas.verificar_balanceamento(NEW.id)"
 PL/pgSQL function financas.tg_balanceamento() line 4 at PERFORM
    lançamentos antes: 0  depois dos 5 casos negativos: 0
 ── T6: DELETE de lançamento como usuário → deve falhar (sem privilégio)
-psql:tests/2_integridade.sql:60: ERROR:  permission denied for table lancamentos
+psql:tests/2_integridade.sql:66: ERROR:  permission denied for table lancamentos
 ── T7: UPDATE de valor de partida → deve falhar
-psql:tests/2_integridade.sql:62: ERROR:  Partidas são imutáveis (valor/lado/lançamento). Use estorno.
+psql:tests/2_integridade.sql:68: ERROR:  Partidas são imutáveis (valor/lado/lançamento). Use estorno.
 CONTEXT:  PL/pgSQL function financas.tg_partidas_imutavel() line 8 at RAISE
 ── T8: UPDATE direto da conta (sem trilha) → deve falhar
-psql:tests/2_integridade.sql:64: ERROR:  Troca de conta só via financas.reclassificar() (gera trilha).
+psql:tests/2_integridade.sql:70: ERROR:  Troca de conta só via financas.reclassificar() (gera trilha).
 CONTEXT:  PL/pgSQL function financas.tg_partidas_imutavel() line 12 at RAISE
 ── T9: UPDATE da data de competência → deve falhar
-psql:tests/2_integridade.sql:66: ERROR:  Datas, tipo e vínculos do lançamento são imutáveis. Use estorno.
-CONTEXT:  PL/pgSQL function financas.tg_lancamentos_imutavel() line 12 at RAISE
+psql:tests/2_integridade.sql:72: ERROR:  Escrita direta em financas.lancamentos não é permitida: use a função do app
+CONTEXT:  PL/pgSQL function financas.exigir_rpc() line 5 at RAISE
 ── T10: DELETE como superusuário (bypass de RLS) → trigger ainda bloqueia
-psql:tests/2_integridade.sql:69: ERROR:  Exclusão de partidas é proibida. Use financas.estornar().
+psql:tests/2_integridade.sql:75: ERROR:  Exclusão de partidas é proibida. Use financas.estornar().
 CONTEXT:  PL/pgSQL function financas.tg_partidas_imutavel() line 4 at RAISE
 ── T11: intruso tenta lançar na família alheia → deve falhar (RLS)
-psql:tests/2_integridade.sql:87: ERROR:  new row violates row-level security policy for table "lancamentos"
+psql:tests/2_integridade.sql:93: ERROR:  new row violates row-level security policy for table "lancamentos"
 CONTEXT:  SQL statement "INSERT INTO financas.lancamentos (familia_id, tipo, data_competencia, data_pagamento, descricao,
                                     observacao, fatura_id, id_externo, conta_origem_id)
   VALUES (v_fam, v_tipo, v_comp, CASE WHEN v_desdobra THEN NULL ELSE v_pag END, p->>'descricao',
           p->>'observacao', nullif(p->>'fatura_id','')::uuid, p->>'id_externo',
           nullif(p->>'conta_origem_id','')::uuid)
   RETURNING id"
-PL/pgSQL function financas.registrar(jsonb) line 24 at SQL statement
+PL/pgSQL function financas.registrar(jsonb) line 25 at SQL statement
  adicionar_membro 
 ------------------
  
 (1 row)
 
 ── T12: membro somente-leitura tenta lançar → deve falhar (RLS)
-psql:tests/2_integridade.sql:97: ERROR:  new row violates row-level security policy for table "lancamentos"
+psql:tests/2_integridade.sql:103: ERROR:  new row violates row-level security policy for table "lancamentos"
 CONTEXT:  SQL statement "INSERT INTO financas.lancamentos (familia_id, tipo, data_competencia, data_pagamento, descricao,
                                     observacao, fatura_id, id_externo, conta_origem_id)
   VALUES (v_fam, v_tipo, v_comp, CASE WHEN v_desdobra THEN NULL ELSE v_pag END, p->>'descricao',
           p->>'observacao', nullif(p->>'fatura_id','')::uuid, p->>'id_externo',
           nullif(p->>'conta_origem_id','')::uuid)
   RETURNING id"
-PL/pgSQL function financas.registrar(jsonb) line 24 at SQL statement
-PL/pgSQL function financas.lancar_rapido(uuid,numeric,uuid,uuid,text,date,integer,date) line 14 at RETURN
-psql:tests/2_integridade.sql:132: NOTICE:  ✔ T1–T5: banco rejeitou desbalanceado, perna única, sintética e datas divergentes (nada gravado)
-psql:tests/2_integridade.sql:132: NOTICE:  ✔ T6–T10: DELETE/UPDATE bloqueados (inclusive para superusuário)
-psql:tests/2_integridade.sql:132: NOTICE:  ✔ reclassificação feita por função, com trilha (conta anterior → nova, motivo, usuário)
-psql:tests/2_integridade.sql:132: NOTICE:  ✔ estorno: lançamento espelho, original preservado e marcado
-psql:tests/2_integridade.sql:132: NOTICE:  ✔ competência × caixa: receita em NOV (DRE), entrada em DEZ (fluxo, categoria Salário), Valores a receber em 30/11, balanço fecha
-psql:tests/2_integridade.sql:132: NOTICE:  ✔ RLS: intruso vê 0 lançamentos e não grava; membro leitura vê e não grava
+PL/pgSQL function financas.registrar(jsonb) line 25 at SQL statement
+PL/pgSQL function financas.lancar_rapido(uuid,numeric,uuid,uuid,text,date,integer,date) line 15 at RETURN
+psql:tests/2_integridade.sql:138: NOTICE:  ✔ T1–T5: banco rejeitou desbalanceado, perna única, sintética e datas divergentes (nada gravado)
+psql:tests/2_integridade.sql:138: NOTICE:  ✔ T6–T10: DELETE/UPDATE bloqueados (inclusive para superusuário)
+psql:tests/2_integridade.sql:138: NOTICE:  ✔ reclassificação feita por função, com trilha (conta anterior → nova, motivo, usuário)
+psql:tests/2_integridade.sql:138: NOTICE:  ✔ estorno: lançamento espelho, original preservado e marcado
+psql:tests/2_integridade.sql:138: NOTICE:  ✔ competência × caixa: receita em NOV (DRE), entrada em DEZ (fluxo, categoria Salário), Valores a receber em 30/11, balanço fecha
+psql:tests/2_integridade.sql:138: NOTICE:  ✔ RLS: intruso vê 0 lançamentos e não grava; membro leitura vê e não grava
 
 ════════ 3_cartao.sql ════════
             lancar_rapido             
 --------------------------------------
- 8254aa35-39ce-4c8d-8fa5-e35dd138109a
+ 4fb1a3ef-dbbc-4f68-8f6d-8580fa355bd5
 (1 row)
 
 ── Faturas após compras
@@ -225,12 +226,12 @@ psql:tests/2_integridade.sql:132: NOTICE:  ✔ RLS: intruso vê 0 lançamentos e
 
              pagar_fatura             
 --------------------------------------
- b8bc39dd-985f-4c8e-b1dc-62d9b7f1169f
+ ebc2d07d-5efe-4b36-8ba2-2766396c7b2f
 (1 row)
 
             lancar_encargo            
 --------------------------------------
- b11f7b6a-030b-4f06-a510-46f7fbfe8eb7
+ 44b94f61-c4d7-474a-90b1-31ca41740e6a
 (1 row)
 
  concilia 
@@ -254,9 +255,8 @@ CONTEXT:  PL/pgSQL function financas.verificar_parcelas(uuid) line 15 at RAISE
 SQL statement "SELECT financas.verificar_parcelas(coalesce(NEW.lancamento_id, OLD.lancamento_id))"
 PL/pgSQL function financas.tg_parcelas() line 3 at PERFORM
 ── E2: mover parcela para fatura já paga (dez) → deve falhar
-psql:tests/3_cartao.sql:71: ERROR:  Fatura já possui pagamento; não é possível incluir/alterar parcelas nela
-CONTEXT:  PL/pgSQL function financas.tg_parcelas_fatura() line 8 at RAISE
-SQL function "mover_parcela" statement 1
+psql:tests/3_cartao.sql:71: ERROR:  A fatura destino fecha em 25/11/2026 (antes da compra, em 10/12/2026)
+CONTEXT:  PL/pgSQL function financas.mover_parcela(uuid,uuid) line 13 at RAISE
  ajustar_parcelas 
 ------------------
  
@@ -291,8 +291,8 @@ SQL function "mover_parcela" statement 1
 -------+----------------+---------+----------+--------------+------------+--------------+--------+-----------------
  12/26 |           0.00 | 1000.00 |     0.00 |      1000.00 |     400.00 |         0.00 | t      | rolada_rotativo
  01/27 |         600.00 | 1333.34 |    47.30 |      1980.64 |       0.00 |      1980.64 | f      | fechada
- 02/27 |           0.00 |  633.33 | -1000.00 |      -366.67 |       0.00 |      -366.67 | f      | aberta
- 03/27 |           0.00 |  333.33 |     0.00 |       333.33 |       0.00 |       333.33 | f      | aberta
+ 02/27 |           0.00 |  966.66 | -1000.00 |       -33.34 |       0.00 |       -33.34 | f      | aberta
+ 03/27 |           0.00 |    0.00 |     0.00 |         0.00 |       0.00 |         0.00 | f      | aberta
  04/27 |           0.00 |    0.00 |     0.00 |         0.00 |       0.00 |         0.00 | f      | aberta
 (5 rows)
 
@@ -320,22 +320,22 @@ psql:tests/3_cartao.sql:126: NOTICE:  ✔ estorno de compra parcelada: crédito 
 psql:tests/4_investimentos.sql:19: ERROR:  permission denied for function upsert_cdi
             marcar_posicao            
 --------------------------------------
- f3c56c43-34f7-4c0a-8852-a669b05fa5a3
+ b698edc5-a008-478a-8a30-ec615a8f5952
 (1 row)
 
             marcar_posicao            
 --------------------------------------
- 9a23411a-9e65-40c2-bc3e-f93308cf684f
+ 222a592c-e46b-4605-8b51-46e328b6909f
 (1 row)
 
             marcar_posicao            
 --------------------------------------
- a7fd52a3-7fb9-43d2-8912-7750fe10ded8
+ 3ca86e5c-1c7a-43b2-82cb-f27028868672
 (1 row)
 
             marcar_posicao            
 --------------------------------------
- e0c85636-40d9-47ab-8947-3de665043372
+ 42391689-036f-4341-952f-560d5fbd5a2c
 (1 row)
 
 ── CDI acumulado dez/26 (01/12 → 31/12)
@@ -348,8 +348,8 @@ psql:tests/4_investimentos.sql:19: ERROR:  permission denied for function upsert
          nome          | periodo | valor_final | ganho  | ret_bruto_pct | ret_liq_pct | cdi_pct | pct_cdi_bruto | pct_cdi_liq 
 -----------------------+---------+-------------+--------+---------------+-------------+---------+---------------+-------------
  CDB 110% CDI 2028     | inicio  |    10116.14 | 116.14 |        1.1614 |      0.9001 |  1.0553 |        110.06 |       85.30
- LCA 95% CDI           | inicio  |    10100.23 | 100.23 |        1.0023 |      1.0023 |  1.0553 |         94.98 |       94.98
  CDB Liquidez 100% CDI | inicio  |    10105.53 | 105.53 |        1.0553 |      0.8179 |  1.0553 |        100.00 |       77.51
+ LCA 95% CDI           | inicio  |    10100.23 | 100.23 |        1.0023 |      1.0023 |  1.0553 |         94.98 |       94.98
  Carteira              | inicio  |    30321.90 | 321.90 |        1.0730 |      0.9068 |  1.0553 |        101.68 |       85.93
 (4 rows)
 
@@ -369,17 +369,17 @@ psql:tests/4_investimentos.sql:86: NOTICE:  ✔ resgate contabilizado (bruto, IR
 ════════ 5_categorizacao_importacao.sql ════════
             lancar_rapido             
 --------------------------------------
- 30bf3815-a814-475b-8dcd-a2542b59d015
+ fc686d8b-7c9f-49da-80a2-71286e924c92
 (1 row)
 
             lancar_rapido             
 --------------------------------------
- d5e7e6c0-c656-4f0a-80f5-95725717c014
+ d4fe5978-33f9-4fb1-9a0e-33d6d49d7de7
 (1 row)
 
             lancar_rapido             
 --------------------------------------
- 7e2723ec-9a6b-46f7-8e47-e2294edb57b8
+ f8071de2-f830-4ded-b084-e5eb8c1d92d0
 (1 row)
 
 ── Regras com prioridade: "UBER EATS" (10) antes de "UBER" (20)
@@ -405,12 +405,12 @@ psql:tests/4_investimentos.sql:86: NOTICE:  ✔ resgate contabilizado (bruto, IR
 ── Aprendizado: "PADARIA PAO QUENTE" lançada 4x em Mercado; 2 corrigidas em massa para Padaria e açougue
             lancar_rapido             
 --------------------------------------
- 9b348b95-5f40-40a4-afe6-b28fcd69950c
+ 60ebcf97-838d-470a-94d6-5c32cd3bc975
 (1 row)
 
             lancar_rapido             
 --------------------------------------
- ff5b57cf-016e-4111-b31f-1d134f5d7e75
+ 6e9edd06-4630-4c02-a246-64026ae13db4
 (1 row)
 
    edição em massa: 2 lançamentos → Padaria e açougue
@@ -457,10 +457,10 @@ psql:tests/4_investimentos.sql:86: NOTICE:  ✔ resgate contabilizado (bruto, IR
 
 ── Arquivo inválido (data impossível) → lote inteiro rejeitado com a linha do erro
 psql:tests/5_categorizacao_importacao.sql:85: ERROR:  Linha 2: data ou valor inválido ({"data": "2026-13-45", "valor": -1, "descricao": "ruim"})
-CONTEXT:  PL/pgSQL function financas.importar_extrato(uuid,uuid,text,text,jsonb) line 22 at RAISE
+CONTEXT:  PL/pgSQL function financas.importar_extrato(uuid,uuid,text,text,jsonb) line 23 at RAISE
 ── Valor zero → rejeitado
 psql:tests/5_categorizacao_importacao.sql:87: ERROR:  Linha 1: data, valor (≠ 0) e descrição são obrigatórios
-CONTEXT:  PL/pgSQL function financas.importar_extrato(uuid,uuid,text,text,jsonb) line 25 at RAISE
+CONTEXT:  PL/pgSQL function financas.importar_extrato(uuid,uuid,text,text,jsonb) line 26 at RAISE
 psql:tests/5_categorizacao_importacao.sql:119: NOTICE:  ✔ regras avaliadas por prioridade (Uber Eats → Delivery antes de Uber → Aplicativos)
 psql:tests/5_categorizacao_importacao.sql:119: NOTICE:  ✔ aplicação retroativa opcional reclassificou 3 lançamentos com log (origem = regra)
 psql:tests/5_categorizacao_importacao.sql:119: NOTICE:  ✔ edição em massa com log; sugestão aprendida das correções (2 corrigidos × 3 > 2 originais)
@@ -470,6 +470,7 @@ psql:tests/5_categorizacao_importacao.sql:119: NOTICE:  ✔ arquivo inválido/va
 
 ════════ 6_ponte_legado.sql ════════
 (schema legado simulado para o teste)
+(a ponte é operação de administrador: roda como service_role)
  ok |   classe   |   valor   |                destino                 |   acao    
 ----+------------+-----------+----------------------------------------+-----------
  t  | caixa      |    360000 | ignorado (caixa: lançar no disponível) | ignorado
@@ -486,6 +487,42 @@ psql:tests/5_categorizacao_importacao.sql:119: NOTICE:  ✔ arquivo inválido/va
  TOTAIS | T.PL   | Total do Patrimônio Líquido      | 111715.36
 (4 rows)
 
-psql:tests/6_ponte_legado.sql:18: NOTICE:  ✔ ponte legado: prévia, importação idempotente (2ª execução = já importado), caixa ignorado, balanço fecha
+psql:tests/6_ponte_legado.sql:21: NOTICE:  ✔ ponte legado: prévia, importação idempotente (2ª execução = já importado), caixa ignorado, balanço fecha
+
+════════ 7_endurecimento.sql ════════
+── Resultado das tentativas
+                     caso                     | resultado |                                          mensagem                                          
+----------------------------------------------+-----------+--------------------------------------------------------------------------------------------
+ P1 partidas em lançamento antigo (direto)    | bloqueado | Escrita direta em financas.partidas não é permitida: use a função do app
+ P1b idem, mesmo com o portão aberto          | bloqueado | Partidas só podem ser incluídas na transação que criou o lançamento (use estorno + novo la
+ P2 reclassificar despesa → PL                | bloqueado | Destino 3.1.1.01 (pl) não é categoria de resultado nem bem
+ P2b reclassificar despesa → receita          | bloqueado | Reclassificação só entre contas de mesma natureza (receita↔receita, despesa↔despesa/bens)
+ P3 reclassificar lançamento estornado        | bloqueado | Lançamento estornado (ou estorno) não é reclassificável
+ P4 UPDATE estornado direto                   | bloqueado | Escrita direta em financas.lancamentos não é permitida: use a função do app
+ P5 UPDATE datas da fatura                    | bloqueado | Escrita direta em financas.faturas não é permitida: use a função do app
+ P5b UPDATE datas da fatura com portão aberto | bloqueado | Datas, referência e cartão da fatura são imutáveis
+ G1 INSERT direto em lancamentos              | bloqueado | Escrita direta em financas.lancamentos não é permitida: use a função do app
+ G2 UPDATE direto em parcelas                 | bloqueado | Escrita direta em financas.parcelas não é permitida: use a função do app
+ G3 DELETE direto em parcelas                 | bloqueado | permission denied for table parcelas
+ OK reclassificar despesa → despesa           | aceito    | aceito
+ OK reclassificar despesa → bens              | aceito    | aceito
+(13 rows)
+
+── P6: estorno de compra 600 em 3x em 16/12 → previsto de 2027 deve zerar
+  ref  | itens  | encargos | saldo_aberto | situacao  
+-------+--------+----------+--------------+-----------
+ 12/26 | 600.00 |  -600.00 |         0.00 | sem_saldo
+ 01/27 |   0.00 |     0.00 |         0.00 | aberta
+ 02/27 |   0.00 |     0.00 |         0.00 | aberta
+(3 rows)
+
+── P7: usuário comum chamando a ponte do legado
+             caso              |                           msg                           
+-------------------------------+---------------------------------------------------------
+ P7 intruso lê carteira legada | permission denied for function importar_carteira_legado
+(1 row)
+
+psql:tests/7_endurecimento.sql:85: NOTICE:  ✔ P1–P5, P7 e portão: 12 escritas indevidas bloqueadas (P7 incluído); 2 reclassificações legítimas aceitas
+psql:tests/7_endurecimento.sql:85: NOTICE:  ✔ P6: estorno de parcelado zera faturas futuras e o previsto de 2027
 
 ✅ TODOS OS TESTES PASSARAM

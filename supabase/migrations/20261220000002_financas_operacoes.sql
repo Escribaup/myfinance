@@ -34,6 +34,7 @@ CREATE OR REPLACE FUNCTION financas.fatura_da_compra(p_cartao uuid, p_data date,
 RETURNS uuid LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE c financas.cartoes; v_mes_fech date; v_fech date; v_venc date; v_id uuid;
 BEGIN
+  PERFORM set_config('financas.rpc', 'on', true);  -- portão: escrita só via RPC (0008)
   SELECT * INTO c FROM financas.cartoes WHERE id = p_cartao;
   IF NOT FOUND THEN RAISE EXCEPTION 'Cartão não encontrado'; END IF;
   v_mes_fech := date_trunc('month', p_data)::date;
@@ -78,6 +79,7 @@ DECLARE
   v_desdobra boolean := false; v_trans_rec uuid; v_trans_pag uuid;
   v_d numeric; v_c numeric;
 BEGIN
+  PERFORM set_config('financas.rpc', 'on', true);  -- portão: escrita só via RPC (0008)
   IF v_comp IS NULL THEN RAISE EXCEPTION 'data_competencia é obrigatória'; END IF;
   IF jsonb_typeof(p->'partidas') <> 'array' OR jsonb_array_length(p->'partidas') < 2 THEN
     RAISE EXCEPTION 'Informe ao menos 2 partidas';
@@ -141,6 +143,7 @@ CREATE OR REPLACE FUNCTION financas.compra_cartao(
 RETURNS uuid LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE c financas.cartoes; v_l uuid; v_base numeric; v_resto numeric; i int; v_f1 uuid; v_venc1 date;
 BEGIN
+  PERFORM set_config('financas.rpc', 'on', true);  -- portão: escrita só via RPC (0008)
   IF p_valor <= 0 THEN RAISE EXCEPTION 'Valor deve ser positivo'; END IF;
   IF p_parcelas < 1 OR p_parcelas > 99 THEN RAISE EXCEPTION 'Parcelas entre 1 e 99'; END IF;
   SELECT * INTO c FROM financas.cartoes WHERE id = p_cartao;
@@ -180,6 +183,7 @@ CREATE OR REPLACE FUNCTION financas.pagar_fatura(
 RETURNS uuid LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE f financas.faturas; c financas.cartoes; v_l uuid; v_conta uuid;
 BEGIN
+  PERFORM set_config('financas.rpc', 'on', true);  -- portão: escrita só via RPC (0008)
   IF p_valor <= 0 THEN RAISE EXCEPTION 'Valor do pagamento deve ser positivo'; END IF;
   SELECT * INTO f FROM financas.faturas WHERE id = p_fatura;
   IF NOT FOUND THEN RAISE EXCEPTION 'Fatura não encontrada'; END IF;
@@ -203,6 +207,7 @@ CREATE OR REPLACE FUNCTION financas.lancar_encargo(
 RETURNS uuid LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE f financas.faturas; c financas.cartoes; v_l uuid;
 BEGIN
+  PERFORM set_config('financas.rpc', 'on', true);  -- portão: escrita só via RPC (0008)
   SELECT * INTO f FROM financas.faturas WHERE id = p_fatura;
   SELECT * INTO c FROM financas.cartoes WHERE id = f.cartao_id;
   INSERT INTO financas.lancamentos (familia_id, tipo, data_competencia, data_pagamento, descricao, fatura_id)
@@ -218,9 +223,23 @@ END $$;
 -- Parcelas: mover, ajustar valores, antecipar
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION financas.mover_parcela(p_parcela uuid, p_fatura_destino uuid)
-RETURNS void LANGUAGE sql SET search_path = '' AS $$
+RETURNS void LANGUAGE plpgsql SET search_path = '' AS $$
+DECLARE pa financas.parcelas; fd financas.faturas; v_compra date;
+BEGIN
+  PERFORM set_config('financas.rpc', 'on', true);
+  SELECT * INTO pa FROM financas.parcelas WHERE id = p_parcela;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Parcela não encontrada'; END IF;
+  SELECT * INTO fd FROM financas.faturas WHERE id = p_fatura_destino;
+  IF NOT FOUND OR fd.cartao_id <> pa.cartao_id THEN
+    RAISE EXCEPTION 'A fatura destino precisa ser do mesmo cartão da parcela';
+  END IF;
+  SELECT data_competencia INTO v_compra FROM financas.lancamentos WHERE id = pa.lancamento_id;
+  IF fd.data_fechamento <= v_compra THEN
+    RAISE EXCEPTION 'A fatura destino fecha em % (antes da compra, em %)',
+      to_char(fd.data_fechamento,'DD/MM/YYYY'), to_char(v_compra,'DD/MM/YYYY');
+  END IF;
   UPDATE financas.parcelas SET fatura_id = p_fatura_destino WHERE id = p_parcela;
-$$;
+END $$;
 
 -- Redefine os valores das parcelas (array na ordem 1..N). A soma deve continuar
 -- igual ao valor da compra (verificado no COMMIT).
@@ -228,6 +247,7 @@ CREATE OR REPLACE FUNCTION financas.ajustar_parcelas(p_lancamento uuid, p_valore
 RETURNS void LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE i int;
 BEGIN
+  PERFORM set_config('financas.rpc', 'on', true);  -- portão: escrita só via RPC (0008)
   IF array_length(p_valores,1) <> (SELECT count(*) FROM financas.parcelas WHERE lancamento_id = p_lancamento) THEN
     RAISE EXCEPTION 'Quantidade de valores difere da quantidade de parcelas';
   END IF;
@@ -241,10 +261,11 @@ END $$;
 -- de descontos obtidos, vinculado à fatura destino.
 CREATE OR REPLACE FUNCTION financas.antecipar_parcelas(
   p_lancamento uuid, p_qtd int, p_fatura_destino uuid,
-  p_desconto numeric DEFAULT 0, p_conta_desconto uuid DEFAULT NULL, p_data date DEFAULT current_date)
+  p_desconto numeric DEFAULT 0, p_conta_desconto uuid DEFAULT NULL, p_data date DEFAULT financas.hoje())
 RETURNS int LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE v_n int; f financas.faturas; c financas.cartoes; v_l uuid;
 BEGIN
+  PERFORM set_config('financas.rpc', 'on', true);  -- portão: escrita só via RPC (0008)
   SELECT * INTO f FROM financas.faturas WHERE id = p_fatura_destino;
   WITH alvo AS (
     SELECT p.id FROM financas.parcelas p
@@ -278,6 +299,7 @@ CREATE OR REPLACE FUNCTION financas.estornar(p_lancamento uuid, p_motivo text DE
 RETURNS uuid LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE o financas.lancamentos; v_e uuid; v_fat uuid; v_cartao uuid;
 BEGIN
+  PERFORM set_config('financas.rpc', 'on', true);  -- portão: escrita só via RPC (0008)
   SELECT * INTO o FROM financas.lancamentos WHERE id = p_lancamento FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Lançamento não encontrado'; END IF;
   IF o.estornado THEN RAISE EXCEPTION 'Lançamento já estornado'; END IF;
@@ -288,11 +310,11 @@ BEGIN
     SELECT cartao_id INTO v_cartao FROM financas.parcelas WHERE lancamento_id = o.id LIMIT 1;
     SELECT vf.id INTO v_fat FROM financas.v_faturas_base vf
      WHERE vf.cartao_id = v_cartao AND vf.total_pago = 0
-       AND vf.data_fechamento > coalesce(p_data, current_date)
+       AND vf.data_fechamento > coalesce(p_data, financas.hoje())
      ORDER BY vf.referencia LIMIT 1;
     IF v_fat IS NULL THEN
       SELECT cartao_id INTO v_cartao FROM financas.parcelas WHERE lancamento_id = o.id LIMIT 1;
-      v_fat := financas.fatura_da_compra(v_cartao, coalesce(p_data, current_date), 0);
+      v_fat := financas.fatura_da_compra(v_cartao, coalesce(p_data, financas.hoje()), 0);
     END IF;
   END IF;
 
@@ -308,6 +330,17 @@ BEGIN
   SELECT v_e, familia_id, conta_id, credito, debito, 'Estorno'
     FROM financas.partidas WHERE lancamento_id = o.id;
 
+  -- Parcelas ainda não cobradas (faturas posteriores à do estorno, sem pagamento) vêm para a
+  -- fatura do estorno: ali parcelas + estorno se anulam, e o previsto das faturas futuras zera.
+  IF o.tipo = 'compra_cartao' THEN
+    UPDATE financas.parcelas pa SET fatura_id = v_fat
+      FROM financas.faturas f
+     WHERE pa.lancamento_id = o.id AND f.id = pa.fatura_id
+       AND f.data_fechamento > (SELECT data_fechamento FROM financas.faturas WHERE id = v_fat)
+       AND NOT EXISTS (SELECT 1 FROM financas.lancamentos lp
+                        WHERE lp.fatura_id = f.id AND lp.tipo = 'pagamento_fatura');
+  END IF;
+
   UPDATE financas.lancamentos SET estornado = true WHERE id = o.id;
   RETURN v_e;
 END $$;
@@ -321,6 +354,7 @@ CREATE OR REPLACE FUNCTION financas.reclassificar(
 RETURNS int LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE v_nova financas.contas; v_n int;
 BEGIN
+  PERFORM set_config('financas.rpc', 'on', true);  -- portão: escrita só via RPC (0008)
   SELECT * INTO v_nova FROM financas.contas WHERE id = p_conta_nova;
   IF NOT FOUND OR NOT v_nova.analitica THEN RAISE EXCEPTION 'Conta destino deve ser analítica'; END IF;
   IF v_nova.subtipo IN ('disponivel','cartao') THEN
@@ -329,6 +363,22 @@ BEGIN
   IF EXISTS (SELECT 1 FROM financas.partidas p JOIN financas.contas c ON c.id = p.conta_id
               WHERE p.id = ANY(p_partidas) AND c.subtipo IN ('disponivel','cartao')) THEN
     RAISE EXCEPTION 'Partidas de disponível/cartão não são reclassificáveis (use estorno)';
+  END IF;
+  -- Só reclassifica entre contas de mesma natureza: receita↔receita, despesa↔despesa,
+  -- e despesa↔bens (ex.: notebook lançado como despesa vira imobilizado). Nunca PL/passivo.
+  IF v_nova.classe IN ('pl','passivo') OR (v_nova.classe = 'ativo' AND v_nova.subtipo <> 'bens') THEN
+    RAISE EXCEPTION 'Destino % (%) não é categoria de resultado nem bem', v_nova.codigo, v_nova.classe;
+  END IF;
+  IF EXISTS (SELECT 1 FROM financas.partidas p JOIN financas.contas c ON c.id = p.conta_id
+              WHERE p.id = ANY(p_partidas)
+                AND NOT (c.classe = v_nova.classe
+                         OR (c.classe = 'despesa' AND v_nova.subtipo = 'bens')
+                         OR (c.subtipo = 'bens' AND v_nova.classe = 'despesa'))) THEN
+    RAISE EXCEPTION 'Reclassificação só entre contas de mesma natureza (receita↔receita, despesa↔despesa/bens)';
+  END IF;
+  IF EXISTS (SELECT 1 FROM financas.partidas p JOIN financas.lancamentos l ON l.id = p.lancamento_id
+              WHERE p.id = ANY(p_partidas) AND (l.estornado OR l.tipo = 'estorno')) THEN
+    RAISE EXCEPTION 'Lançamento estornado (ou estorno) não é reclassificável';
   END IF;
 
   PERFORM set_config('financas.reclassificando', 'on', true);
@@ -349,11 +399,12 @@ END $$;
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION financas.lancar_rapido(
   p_familia uuid, p_valor numeric, p_conta_categoria uuid, p_conta_financeira uuid,
-  p_descricao text DEFAULT NULL, p_data date DEFAULT current_date,
+  p_descricao text DEFAULT NULL, p_data date DEFAULT financas.hoje(),
   p_parcelas int DEFAULT 1, p_data_pagamento date DEFAULT NULL)
 RETURNS uuid LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE v_cat financas.contas; v_fin financas.contas; v_cartao uuid; v_desc text;
 BEGIN
+  PERFORM set_config('financas.rpc', 'on', true);  -- portão: escrita só via RPC (0008)
   SELECT * INTO v_cat FROM financas.contas WHERE id = p_conta_categoria AND familia_id = p_familia;
   SELECT * INTO v_fin FROM financas.contas WHERE id = p_conta_financeira AND familia_id = p_familia;
   IF v_cat.id IS NULL OR v_fin.id IS NULL THEN RAISE EXCEPTION 'Conta inválida'; END IF;

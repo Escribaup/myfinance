@@ -19,9 +19,12 @@ BEGIN
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $f$
   DECLARE r record; v_ativo uuid; v_pl uuid; v_dest text; v_liq boolean;
   BEGIN
-    IF NOT EXISTS (SELECT 1 FROM financas.membros WHERE familia_id = p_familia AND user_id = auth.uid() AND papel = 'titular') THEN
-      RAISE EXCEPTION 'Apenas o titular importa a carteira legada';
+    -- O legado não tem dono (sem user_id): só o administrador (service_role) importa,
+    -- indicando a família de destino. Ver docs/modelo-contabil.md §10.
+    IF NOT EXISTS (SELECT 1 FROM financas.familias WHERE id = p_familia) THEN
+      RAISE EXCEPTION 'Família não encontrada';
     END IF;
+    PERFORM set_config('financas.rpc', 'on', true);
     v_pl := (SELECT id FROM financas.contas WHERE familia_id = p_familia AND codigo = '3.1.1.01');
     FOR r IN SELECT c.id, c.classe_ativo, c.descricao, c.valor_atual, c.data_snapshot
                FROM investimentos.carteira c ORDER BY c.data_snapshot, c.valor_atual DESC LOOP
@@ -56,5 +59,6 @@ BEGIN
     END LOOP;
   END $f$;
   $fn$;
-  EXECUTE 'GRANT EXECUTE ON FUNCTION financas.importar_carteira_legado(uuid, boolean) TO authenticated';
+  EXECUTE 'REVOKE EXECUTE ON FUNCTION financas.importar_carteira_legado(uuid, boolean) FROM public, anon, authenticated';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION financas.importar_carteira_legado(uuid, boolean) TO service_role';
 END $do$;

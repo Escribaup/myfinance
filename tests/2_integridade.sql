@@ -18,6 +18,8 @@ SELECT count(*) AS n0 FROM financas.lancamentos WHERE familia_id = :'fam' \gset
 \set ON_ERROR_STOP 0
 \echo '── T1: lançamento desbalanceado (D 100 / C 90) inserido direto nas tabelas → COMMIT deve falhar'
 BEGIN;
+-- simula uma RPC com defeito (portão 0008 aberto): o invariante do COMMIT ainda tem de segurar
+SELECT set_config('financas.rpc', 'on', true) \g /dev/null
 INSERT INTO financas.lancamentos (id, familia_id, data_competencia, data_pagamento, descricao)
 VALUES ('11111111-1111-1111-1111-111111111111', :'fam', '2026-12-10', '2026-12-10', 'Desbalanceado');
 INSERT INTO financas.partidas (lancamento_id, familia_id, conta_id, debito) VALUES ('11111111-1111-1111-1111-111111111111', :'fam', :'merc', 100);
@@ -26,6 +28,8 @@ COMMIT;
 
 \echo '── T2: lançamento com uma única partida → COMMIT deve falhar'
 BEGIN;
+-- simula uma RPC com defeito (portão 0008 aberto): o invariante do COMMIT ainda tem de segurar
+SELECT set_config('financas.rpc', 'on', true) \g /dev/null
 INSERT INTO financas.lancamentos (id, familia_id, data_competencia, descricao)
 VALUES ('22222222-2222-2222-2222-222222222222', :'fam', '2026-12-10', 'Uma perna só');
 INSERT INTO financas.partidas (lancamento_id, familia_id, conta_id, debito) VALUES ('22222222-2222-2222-2222-222222222222', :'fam', :'merc', 50);
@@ -41,6 +45,8 @@ SELECT financas.registrar(jsonb_build_object('familia_id', :'fam', 'data_compete
 
 \echo '── T5: disponível com data_pagamento ≠ competência inserido direto → COMMIT deve falhar'
 BEGIN;
+-- simula uma RPC com defeito (portão 0008 aberto): o invariante do COMMIT ainda tem de segurar
+SELECT set_config('financas.rpc', 'on', true) \g /dev/null
 INSERT INTO financas.lancamentos (id, familia_id, data_competencia, data_pagamento, descricao)
 VALUES ('55555555-5555-5555-5555-555555555555', :'fam', '2026-11-30', '2026-12-05', 'Datas divergentes');
 INSERT INTO financas.partidas (lancamento_id, familia_id, conta_id, debito) VALUES ('55555555-5555-5555-5555-555555555555', :'fam', :'cc', 10);

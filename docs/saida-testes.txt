@@ -1,12 +1,10 @@
-# Saída dos testes automatizados — 2026-12-20T19:42Z
-# Postgres 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) · comando: tests/run.sh
-
 ▶ migration 20261220000001_financas_core.sql
 ▶ migration 20261220000002_financas_operacoes.sql
 ▶ migration 20261220000003_financas_relatorios.sql
 ▶ migration 20261220000004_financas_plano_padrao.sql
 ▶ migration 20261220000005_financas_investimentos.sql
 ▶ migration 20261220000006_financas_categorizacao_importacao.sql
+▶ migration 20261220000007_financas_ponte_legado.sql
 
 ════════ 1_caso_b.sql ════════
 ── Lançamentos (Σ D = Σ C por lançamento) ──
@@ -199,7 +197,7 @@ psql:tests/2_integridade.sql:132: NOTICE:  ✔ RLS: intruso vê 0 lançamentos e
 ════════ 3_cartao.sql ════════
             lancar_rapido             
 --------------------------------------
- ed30b86c-4e54-4711-a4b3-fcf9dddc804f
+ 8254aa35-39ce-4c8d-8fa5-e35dd138109a
 (1 row)
 
 ── Faturas após compras
@@ -227,12 +225,12 @@ psql:tests/2_integridade.sql:132: NOTICE:  ✔ RLS: intruso vê 0 lançamentos e
 
              pagar_fatura             
 --------------------------------------
- 384c0584-9d3a-4cba-b72b-98ea848dbe9f
+ b8bc39dd-985f-4c8e-b1dc-62d9b7f1169f
 (1 row)
 
             lancar_encargo            
 --------------------------------------
- 2ff394e2-eb8f-4bb7-9037-ed02423d7980
+ b11f7b6a-030b-4f06-a510-46f7fbfe8eb7
 (1 row)
 
  concilia 
@@ -322,22 +320,22 @@ psql:tests/3_cartao.sql:126: NOTICE:  ✔ estorno de compra parcelada: crédito 
 psql:tests/4_investimentos.sql:19: ERROR:  permission denied for function upsert_cdi
             marcar_posicao            
 --------------------------------------
- 3193d03c-d80f-49ab-9bce-e2cae7126bb2
+ f3c56c43-34f7-4c0a-8852-a669b05fa5a3
 (1 row)
 
             marcar_posicao            
 --------------------------------------
- 1f80a15e-1148-41d1-b30e-a054bcb1843d
+ 9a23411a-9e65-40c2-bc3e-f93308cf684f
 (1 row)
 
             marcar_posicao            
 --------------------------------------
- 1e1844c9-1736-43ea-8c5a-5120f08919bb
+ a7fd52a3-7fb9-43d2-8912-7750fe10ded8
 (1 row)
 
             marcar_posicao            
 --------------------------------------
- ffde36ae-37ae-4189-a302-cf6e84fe409d
+ e0c85636-40d9-47ab-8947-3de665043372
 (1 row)
 
 ── CDI acumulado dez/26 (01/12 → 31/12)
@@ -349,9 +347,9 @@ psql:tests/4_investimentos.sql:19: ERROR:  permission denied for function upsert
 ── Painel de investimentos em 31/12/2026
          nome          | periodo | valor_final | ganho  | ret_bruto_pct | ret_liq_pct | cdi_pct | pct_cdi_bruto | pct_cdi_liq 
 -----------------------+---------+-------------+--------+---------------+-------------+---------+---------------+-------------
+ CDB 110% CDI 2028     | inicio  |    10116.14 | 116.14 |        1.1614 |      0.9001 |  1.0553 |        110.06 |       85.30
  LCA 95% CDI           | inicio  |    10100.23 | 100.23 |        1.0023 |      1.0023 |  1.0553 |         94.98 |       94.98
  CDB Liquidez 100% CDI | inicio  |    10105.53 | 105.53 |        1.0553 |      0.8179 |  1.0553 |        100.00 |       77.51
- CDB 110% CDI 2028     | inicio  |    10116.14 | 116.14 |        1.1614 |      0.9001 |  1.0553 |        110.06 |       85.30
  Carteira              | inicio  |    30321.90 | 321.90 |        1.0730 |      0.9068 |  1.0553 |        101.68 |       85.93
 (4 rows)
 
@@ -371,17 +369,17 @@ psql:tests/4_investimentos.sql:86: NOTICE:  ✔ resgate contabilizado (bruto, IR
 ════════ 5_categorizacao_importacao.sql ════════
             lancar_rapido             
 --------------------------------------
- 40c53ec1-9911-475d-9db2-c74e1cb3aebd
+ 30bf3815-a814-475b-8dcd-a2542b59d015
 (1 row)
 
             lancar_rapido             
 --------------------------------------
- d786ea68-cc48-4c8e-a3b4-1d811e02cc35
+ d5e7e6c0-c656-4f0a-80f5-95725717c014
 (1 row)
 
             lancar_rapido             
 --------------------------------------
- b76843ca-1b0f-4e72-8491-f50154bce6b4
+ 7e2723ec-9a6b-46f7-8e47-e2294edb57b8
 (1 row)
 
 ── Regras com prioridade: "UBER EATS" (10) antes de "UBER" (20)
@@ -407,12 +405,12 @@ psql:tests/4_investimentos.sql:86: NOTICE:  ✔ resgate contabilizado (bruto, IR
 ── Aprendizado: "PADARIA PAO QUENTE" lançada 4x em Mercado; 2 corrigidas em massa para Padaria e açougue
             lancar_rapido             
 --------------------------------------
- 802ec87f-1ea0-4fa1-b2b2-7ed95d59af32
+ 9b348b95-5f40-40a4-afe6-b28fcd69950c
 (1 row)
 
             lancar_rapido             
 --------------------------------------
- 34fc94ce-d7b9-430a-bfd3-24be82209faa
+ ff5b57cf-016e-4111-b31f-1d134f5d7e75
 (1 row)
 
    edição em massa: 2 lançamentos → Padaria e açougue
@@ -469,5 +467,25 @@ psql:tests/5_categorizacao_importacao.sql:119: NOTICE:  ✔ edição em massa co
 psql:tests/5_categorizacao_importacao.sql:119: NOTICE:  ✔ importação: deduplicação por FITID/hash (reimportar = 0 novas), sugestão de categoria por regra
 psql:tests/5_categorizacao_importacao.sql:119: NOTICE:  ✔ OFX de cartão: compras, estorno como crédito na fatura (145,00) e pagamento no extrato quitou a fatura
 psql:tests/5_categorizacao_importacao.sql:119: NOTICE:  ✔ arquivo inválido/valor zero rejeitados sem gravar nada
+
+════════ 6_ponte_legado.sql ════════
+(schema legado simulado para o teste)
+ ok |   classe   |   valor   |                destino                 |   acao    
+----+------------+-----------+----------------------------------------+-----------
+ t  | caixa      |    360000 | ignorado (caixa: lançar no disponível) | ignorado
+ t  | renda_fixa | 101159.28 | 1.1.2 Investimentos de liquidez        | importará
+ t  | renda_fixa |  10054.60 | 1.2.1 Investimentos de longo prazo     | importará
+ t  | renda_fixa |    501.48 | 1.2.1 Investimentos de longo prazo     | importará
+(4 rows)
+
+ secao  | codigo |               nome               |   valor   
+--------+--------+----------------------------------+-----------
+ TOTAIS | T.A    | Total do Ativo                   | 111715.36
+ TOTAIS | T.CHK  | Diferença Ativo − (Passivo + PL) |      0.00
+ TOTAIS | T.P    | Total do Passivo                 |         0
+ TOTAIS | T.PL   | Total do Patrimônio Líquido      | 111715.36
+(4 rows)
+
+psql:tests/6_ponte_legado.sql:18: NOTICE:  ✔ ponte legado: prévia, importação idempotente (2ª execução = já importado), caixa ignorado, balanço fecha
 
 ✅ TODOS OS TESTES PASSARAM

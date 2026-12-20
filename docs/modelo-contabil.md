@@ -1,0 +1,210 @@
+# Finanças Julio — Modelo contábil
+
+> Finanças pessoais em partidas dobradas, regime de competência para o resultado e de caixa para o fluxo.
+> Schema `financas` (Postgres/Supabase). Migrations em `supabase/migrations/2026122000000{1..7}_*.sql`; testes em `tests/`.
+
+## 1. Entidades
+
+| Entidade | Tabela | Papel |
+|---|---|---|
+| Família | `familias`, `membros` | Unidade de isolamento (RLS). Papéis: `titular` (tudo), `membro` (lança), `leitura` (só vê). |
+| Plano de contas | `contas` | Árvore contábil de 4 níveis (`1` → `1.1` → `1.1.1` → `1.1.1.01`). Só a **analítica** (último nível) recebe partidas. `subtipo` define o comportamento (disponível, cartão, bens…). |
+| Classificação gerencial | `categorias` | Árvore de 3 níveis usada no **fluxo de caixa** (grupo → subgrupo → categoria). Contas de resultado apontam para a categoria espelho; contas patrimoniais apontam para "Investimentos", "Bens", "Dívidas e cartões". |
+| Lançamento | `lancamentos` | Cabeçalho: `data_competencia`, `data_pagamento`, tipo, descrição, fatura, vínculos (`estorno_de`, `liquidacao_de`), `id_externo` (dedup). |
+| Partida | `partidas` | Linha D ou C: `CHECK (debito > 0 XOR credito > 0)`. |
+| Cartão / fatura / parcela | `cartoes`, `faturas`, `parcelas` | Sub-razão do cartão: cada compra parcelada gera N parcelas vinculadas a N faturas. |
+| Investimentos | `ativos`, `posicoes`, `cdi_diario`, `iof_regressivo` | Ativo = conta analítica em 1.1.2 ou 1.2.1 + parâmetros (indexador, % CDI, regime de IR). Posição = marcação a mercado datada. |
+| Categorização | `regras`, `reclassificacoes`, `importacoes`, `importacao_itens` | Regras com prioridade, trilha imutável de reclassificação, staging de OFX/CSV. |
+
+## 2. Plano de contas padrão (editável)
+
+Carregado por `criar_familia()` via `carregar_plano_padrao()`. O usuário cria, renomeia e inativa contas em Configurações (`criar_conta` gera o próximo código entre irmãos). Contas com partidas não são apagadas, só inativadas.
+
+```
+1 ATIVO
+  1.1 Ativo Circulante (AC)
+    1.1.1 Disponível ............. 1.1.1.01 Conta corrente principal · .02 Carteira · .03 Conta digital
+    1.1.2 Investimentos de liquidez (resgate ≤ 1 ano / liquidez diária)
+    1.1.3 Valores a receber ...... 1.1.3.01 Valores a receber
+  1.2 Ativo Não Circulante (ANC)
+    1.2.1 Investimentos de longo prazo
+    1.2.2 Bens ................... .01 Imóveis · .02 Veículos · .03 Eletrônicos e equipamentos · .04 Móveis
+2 PASSIVO
+  2.1 Passivo Circulante (PC)
+    2.1.1 Cartões de crédito (uma analítica por cartão, criada por criar_cartao)
+    2.1.2 Empréstimos de curto prazo
+    2.1.3 Contas a pagar ......... 2.1.3.01 Contas a pagar
+  2.2 Passivo Não Circulante (PNC)
+    2.2.1 Empréstimos de longo prazo
+    2.2.2 Financiamentos ......... .01 Imobiliário · .02 Veículo
+3 PATRIMÔNIO LÍQUIDO
+  3.1 Patrimônio ............... 3.1.1.01 Patrimônio de abertura (+ Resultado acumulado calculado)
+4 RECEITAS
+  4.01 Rendimentos do trabalho (Salário, 13º, Férias, Pró-labore, Freelas)
+  4.02 Rendimentos financeiros (Rendimentos de aplicações, Dividendos, Descontos obtidos)
+  4.03 Outras receitas
+5 DESPESAS
+  5.01 Moradia · 5.02 Alimentação · 5.03 Transporte · 5.04 Saúde · 5.05 Educação · 5.06 Lazer
+  5.07 Família · 5.08 Compras pessoais · 5.09 Impostos e taxas · 5.10 Despesas financeiras
+  5.11 Proteção (seguros) · 5.12 Outras despesas (5.12.1.01 Não classificado)
+```
+
+Cada grupo de despesa tem subgrupos e categorias (ex.: 5.02 Alimentação → 5.02.1 Supermercado → 5.02.1.01 Mercado, 5.02.1.03 Padaria e açougue; 5.02.2 Fora de casa → Restaurantes, Delivery). A lista completa está em `20261220000004_financas_plano_padrao.sql`.
+
+Categorias gerenciais **só de fluxo** (não existem como contas de resultado): `P.1 Investimentos`, `P.2 Bens e patrimônio`, `P.3 Dívidas e cartões` (P.3.1.01 **Cartão — parcelas**, P.3.1.02 Cartão — rotativo, P.3.1.03 Pagamento não classificado), `P.4 Movimentações internas` (transferências, valores a receber/pagar, ajustes).
+
+## 3. Invariantes garantidas pelo banco
+
+| # | Regra | Mecanismo |
+|---|---|---|
+| I1 | Σ débitos = Σ créditos por lançamento, com ≥ 2 partidas | Constraint trigger **DEFERRABLE INITIALLY DEFERRED** (verificado no COMMIT) |
+| I2 | Partida só em conta analítica, ativa e da mesma família | `tg_partidas_validar` |
+| I3 | Lançamento e partidas imutáveis (sem UPDATE/DELETE de valores) | `tg_lancamentos_imutavel`, `tg_partidas_imutavel`, sem política DELETE |
+| I4 | Correção = estorno (lançamento espelho vinculado por `estorno_de UNIQUE`) | `estornar()` |
+| I5 | Lançamento que toca o **disponível** tem `data_pagamento = data_competencia` | I1 (mesmo trigger) |
+| I6 | Σ parcelas = crédito no cartão da compra | `tg_parcelas` (deferido) |
+| I7 | Parcela não entra em fatura que já tem pagamento | `tg_parcelas_fatura` |
+| I8 | Razão do cartão = Σ saldo em aberto das faturas | `v_faturas_base` + teste T9 |
+| I9 | Ativo = Passivo + PL em qualquer data | Consequência de I1; linha `T.CHK` do `balanco()` |
+| I10 | Reclassificação só pela função, com trilha | GUC `financas.reclassificando` + política INSERT condicionada |
+| I11 | Isolamento por família | RLS em todas as tabelas; `eh_membro()`/`pode_editar()` SECURITY DEFINER; views `security_invoker` |
+
+## 4. Regras de lançamento
+
+| Evento | Débito | Crédito | Datas |
+|---|---|---|---|
+| Saldo inicial | Disponível / Bens / Investimentos | 3.1.1.01 Patrimônio de abertura | comp = pag |
+| Salário recebido | Disponível | 4.01.1.01 Salário | comp = pag |
+| Salário competência dez, recebido 05/jan | 1.1.3.01 Valores a receber → depois Disponível | 4.01.1.01 → depois 1.1.3.01 | `registrar()` desdobra em 2 lançamentos ligados por `liquidacao_de` |
+| Despesa à vista | Despesa | Disponível | comp = pag |
+| Compra no cartão (1x ou Nx) | Despesa **ou** Bem (ex.: 1.2.2.03) — valor **integral** | 2.1.1.xx Cartão — valor integral | comp = data da compra; pag = vencimento da 1ª fatura |
+| Pagamento de fatura (total ou parcial) | 2.1.1.xx Cartão | Disponível | comp = pag = data do pagamento |
+| Juros / IOF / multa do cartão | 5.10.1.01 Juros cartão / 5.10.1.02 IOF | Cartão | encargo na fatura |
+| Antecipação de parcelas com desconto | Cartão (desconto) | 4.02.1.03 Descontos obtidos | parcelas antecipadas vão para a fatura aberta |
+| Aplicação | 1.1.2.xx / 1.2.1.xx Investimento | Disponível | — |
+| Marcação a mercado | Investimento | 4.02.1.01 Rendimentos de aplicações | data da posição |
+| Resgate | Disponível (líquido) + 5.09.1.03 IR + 5.10.1.02 IOF | Investimento (bruto) | — |
+| Estorno | Espelho do original | Espelho do original | `estorno_de` |
+
+**Compra no cartão — regra de fatura.** `fatura_da_compra(cartão, data)`: se `dia(data) ≥ dia_fechamento`, a compra cai na fatura do mês seguinte. A fatura é identificada pelo mês do vencimento; se `dia_vencimento ≤ dia_fechamento`, o vencimento é no mês seguinte ao fechamento. Parcelas: `valor/N` arredondado; o resto dos centavos vai na 1ª parcela. Parcela *k* vai para a fatura *k*.
+
+**Fatura.** `total = saldo_anterior + itens (parcelas) + encargos − pagamentos`. O **saldo anterior (rotativo)** só existe se a fatura anterior **venceu** sem quitação; ele rola para a seguinte e a anterior passa a "rolada para o rotativo". Situações: aberta, fechada, vencida, paga, paga parcial, rolada, sem saldo.
+
+**Edição de parcelas** (sem violar imutabilidade, porque a parcela é sub-razão, não partida): `mover_parcela` (para outra fatura sem pagamento), `ajustar_parcelas` (redistribuir valores mantendo a soma), `antecipar_parcelas` (as últimas N, para a fatura aberta, com desconto opcional).
+
+## 5. Demonstrações
+
+- **Balanço** — `balanco(familia, data)`: saldos acumulados até a data por subtipo/grupo (AC: disponível, investimentos de liquidez, valores a receber; ANC: investimentos LP, bens; PC: cartões, empréstimos CP, contas a pagar; PNC: empréstimos LP, financiamentos; PL: patrimônio + **resultado acumulado** = Σ receitas − Σ despesas). Totais `T.A`, `T.P`, `T.PL` e `T.CHK` (deve ser 0).
+- **DRE** — `dre(familia, ini, fim)`: contas 4 e 5 por **data de competência**.
+- **Fluxo de caixa (método direto)** — `fluxo_caixa(familia, ini, fim)`: só lançamentos que tocam o disponível, por **data de pagamento**. A contrapartida define a categoria (contribuição C − D). Liquidações (`liquidacao_de`) herdam a categoria do lançamento de origem.
+  **Pagamento de fatura** é rateado pela composição da fatura: parcelas de compras N > 1 → "Cartão — parcelas"; compras à vista → categoria da conta da despesa; saldo anterior → "Cartão — rotativo"; encargos → categoria do encargo.
+  **Previsto**: saldo em aberto das faturas futuras, na data de vencimento. Saída em 4 níveis via `GROUPING SETS` (total, grupo, subgrupo, categoria) e `fluxo_caixa_detalhe()` para drill-down até o lançamento.
+
+## 6. Caso B — conferência
+
+| Item | Esperado | Obtido (`tests/1_caso_b.sql`) |
+|---|---|---|
+| Conta corrente 31/12 | 23.400 | 23.400,00 ✔ |
+| Passivo cartão | 5.000 | 5.000,00 ✔ (= Σ faturas em aberto jan–mai) |
+| Bens | 6.000 | 6.000,00 ✔ |
+| DRE dez | receita 15.000, despesa 600, resultado 14.400 | ✔ |
+| PL | 24.400 | ✔ |
+| Ativo = Passivo + PL | 29.400 = 5.000 + 24.400 | ✔ (`T.CHK = 0`) |
+| Fluxo dez | entradas 15.000, saídas 1.600 | ✔ (1.000 "Cartão — parcelas" + 600 "Mercado") |
+| Previsto jan–mai/2027 | 1.000/mês em "Cartão — parcelas" | ✔ |
+
+Saída completa em `docs/saida-testes.txt`.
+
+## 7. Categorização
+
+1. `normalizar(texto)`: minúsculas, sem acento, sem números de documento e datas, espaços colapsados.
+2. **Regras** (`regras`): condição (`contem`, `comeca`, `termina`, `igual`, `regex`) sobre a descrição normalizada, filtros opcionais de conta de origem (extrato/cartão) e faixa de valor, conta destino, renomear descrição (opcional), **prioridade** (menor número vence; empate → regra criada antes). `regra_vencedora()` decide.
+3. **Retroativa opcional**: `aplicar_regra(regra, retroativo := true)` reclassifica os lançamentos em que essa regra é a vencedora; cada troca grava `reclassificacoes` (antes, depois, motivo, usuário, data).
+4. **Sugestão aprendida**: `sugerir_conta(descrição)` pontua contas usadas para a mesma descrição normalizada. Correções manuais pesam 3×, com decaimento exponencial por idade (peso × e^(−dias/365)). A regra tem precedência sobre a sugestão.
+5. **Edição em massa**: `reclassificar_lancamentos(ids[], conta_nova, motivo)` (só troca contrapartida de resultado/bens; nunca disponível ou cartão).
+6. **Importação OFX/CSV**: o front faz o parse e envia linhas a `importar_extrato()` (staging). Dedup: `FITID` quando existe (`f:`), senão `md5(conta, data, valor, descrição normalizada, ordinal)` (`h:`). Índice único em `lancamentos(familia, conta_origem, id_externo)`. `confirmar_importacao()` gera os lançamentos (banco → `registrar`; cartão → `compra_cartao`; crédito em cartão → encargo negativo; débito de banco para conta de cartão → `pagar_fatura`).
+
+## 8. Alertas da Início (`inicio()`)
+
+Fatura vencendo em ≤ 7 dias · fatura vencida · limite do cartão ≥ 80% · importação pendente de revisão · lançamentos em "Não classificado" · saldo disponível projetado negativo em 30 dias (saldo − faturas a vencer).
+
+## 9. Investimentos × CDI — fórmulas
+
+**Fonte do CDI.** Série SGS 12 do Banco Central, "Taxa de juros – CDI", em % ao dia, só dias úteis¹. Carga pela Edge Function `supabase/functions/sync-cdi` (janelas ≤ 365 dias com `dataInicial`/`dataFinal`; reprocessa os últimos 5 dias; `upsert_cdi` só para `service_role`). Agendar com `pg_cron` diariamente às 10h.
+
+**CDI acumulado** entre as datas *i* e *f* (exclusivo em *f*), a um percentual *p* do CDI:
+
+  `Fator(i, f, p) = Π_{d ∈ [i, f), d dia útil} (1 + p/100 · taxa_d/100)`  → `cdi_fator(i, f, p)`; CDI do período = `Fator(i, f, 100) − 1`.
+
+**Rentabilidade (Dietz modificado)** de um ativo ou da carteira no período (i, f], com fluxos externos *F_k* (aplicações +, resgates −) nas datas *t_k*:
+
+  `R = (V_f − V_i − Σ F_k) / (V_i + Σ F_k · w_k)`,  `w_k = (f − t_k) / (f − i)`
+
+Períodos do painel: **mês** (do último dia do mês anterior até hoje), **12 meses**, **desde o início** (a partir de `data_inicio` do ativo, com V_i = 0 e o aporte inicial como fluxo).
+
+**% do CDI** = `R / CDI_período × 100` (bruto) e `R_líquido / CDI_período × 100` (líquido).
+
+**IR regressivo** sobre o rendimento (renda fixa), Lei 11.033/2004, art. 1º²³, vigente após a caducidade da MP 1.303/2025⁴⁵:
+
+| Prazo da aplicação (dias corridos) | Alíquota |
+|---|---|
+| até 180 | 22,5% |
+| 181 a 360 | 20% |
+| 361 a 720 | 17,5% |
+| acima de 720 | 15% |
+
+Cálculo por **lote (PEPS)**: cada aplicação é um lote; no resgate, consome os lotes mais antigos. O rendimento atribuído a cada lote é rateado por `custo × dias`. IR do lote = (rendimento − IOF do lote) × alíquota(dias do lote). Regime `isento` (LCI/LCA) → IR 0.
+
+**IOF regressivo** sobre o rendimento de resgates em menos de 30 dias, Decreto 6.306/2007, art. 32 e Anexo⁶: 96% no 1º dia, decrescendo até 3% no 29º e 0 a partir do 30º. A tabela fica em `iof_regressivo` (dado, não código), porque a fonte primária ainda não foi aberta na verificação.
+
+**Líquido** = `bruto − IOF − IR` → `tributos_estimados(ativo, data)`.
+
+Teste: `tests/4_investimentos.sql` (CDI sintético de 0,05% a.d., marcação em 20/12 e 31/12, IOF 25,28 e IR 10,11 conferidos à mão).
+
+## 10. Ponte com o schema legado `investimentos` (julio-hub)
+
+O schema `investimentos` **não é compatível** para reuso direto: não tem `user_id`/família, está com RLS desligado e guarda **snapshots de saldo** (`carteira`: classe, descrição livre, valor, data) em vez de ativos com fluxos. Também não registra datas de aplicação, então não dá para calcular IR por lote.
+
+Ponte adotada (migration `0007`, criada só se `investimentos.carteira` existir no mesmo banco):
+
+- `importar_carteira_legado(familia, somente_previa := true)` — prévia linha a linha (destino e ação); com `false`, cria um ativo por posição e um lançamento de **abertura** (D investimento / C Patrimônio de abertura) na data do snapshot, além da posição inicial.
+- Idempotente: `ativos.origem_legado` guarda o id da linha legada; segunda execução devolve "já importado".
+- Classificação: descrição com cofrinho/caixinha/liquidez/selic → 1.1.2 (liquidez); demais → 1.2.1 (LP); LCA/LCI → regime isento; `caixa` é ignorado (deve ser lançado no disponível).
+- O legado **não é alterado**. Depois da importação, a fonte de verdade passa a ser `financas`.
+- Teste: `tests/6_ponte_legado.sql` (schema legado simulado com o formato real; 3 importados, balanço fecha).
+
+## 11. Fase 2 — Open Finance via Belvo (especificação, **não implementado**)
+
+**Objetivo.** Substituir a importação manual de OFX/CSV por sincronização automática de contas, cartões e investimentos.
+
+**Fluxo.**
+1. Configurações → "Conectar banco" abre o **Belvo Connect Widget** (Open Finance Brasil, consentimento do usuário no app do banco). O widget devolve um `link_id`.
+2. Nova tabela `financas.conexoes_bancarias (id, familia_id, provedor 'belvo', link_id, instituicao, status, consentimento_expira_em, ultimo_sync_em)`, com RLS por família. O `link_id` é guardado; credenciais da Belvo ficam só em segredo da Edge Function.
+3. Mapeamento `financas.conexao_contas (conexao_id, belvo_account_id, conta_id | cartao_id)`, escolhido pelo usuário na 1ª sincronização.
+4. Edge Function `sync-belvo` (service_role, agendada a cada 6 h + webhook `TRANSACTIONS/historical_update` da Belvo):
+   - `GET /api/br/transactions/?link=…&date_from=…` → cada transação vira linha em `importacao_itens` com `id_externo = 'b:' || transaction.id` e passa pelo **mesmo** pipeline (`importar_extrato` → regras/sugestão → revisão → `confirmar_importacao`). Dedup pelo índice único já existente.
+   - `GET /api/br/bills/` → confere fechamento, vencimento e total de cada fatura contra `v_faturas`; divergência vira alerta "fatura do banco difere em R$ X".
+   - `GET /api/br/investments/` → cria `posicoes` (marcação a mercado) dos ativos mapeados.
+   - `GET /api/br/accounts/` → saldo do banco × saldo contábil da conta; diferença vira alerta de conciliação.
+5. Renovação de consentimento: alerta na Início 7 dias antes de `consentimento_expira_em`.
+
+**Critérios de aceite da fase 2.** Nenhum lançamento criado sem passar pela fila de revisão (ou por regra marcada "confirmar automaticamente"); reprocessar o mesmo período não duplica nada; desconectar banco não apaga lançamentos; conciliação diária sem diferença em conta mapeada.
+
+**Riscos.** Custo por link/chamada da Belvo; cobertura de instituições; descrições de transação diferentes das do OFX (regras precisam ser revisadas); ambiente sandbox ≠ produção.
+
+## 12. Deploy e reversão
+
+- **UP**: aplicar `0001` a `0007` em ordem (Supabase CLI `supabase db push` ou `apply_migration`). Expor o schema `financas` na API (Settings → API → Exposed schemas) ou criar wrappers em `public`.
+- **DOWN**: `20261220000001_financas_core.down.sql` → `DROP SCHEMA financas CASCADE` (destrutivo; fazer `pg_dump -n financas` antes). Não toca no `investimentos` legado.
+- **Testes locais**: `tests/run.sh` (Postgres 16; cria o banco `financas_test`, aplica stubs de `auth`, migrations e as 6 suítes).
+
+───────────────────────────────────────
+**NOTAS E VERIFICAÇÃO** (detalhes em `docs/fact-check.md`)
+
+¹ 🟢 VERDADEIRO — Fonte nível 2 (BCB): API SGS, série 12 — https://api.bcb.gov.br/dados/serie/bcdata.sgs.12/dados/ultimos/1?formato=json
+² 🟢 VERDADEIRO — Fonte nível 2 (Planalto): Lei nº 11.033/2004, art. 1º — https://www.planalto.gov.br/ccivil_03/_ato2004-2006/2004/lei/l11033.htm
+³ 🟢 VERDADEIRO — Fonte nível 2 (Câmara dos Deputados): Lei 11.033/2004, norma atualizada — https://www2.camara.leg.br/legin/fed/lei/2004/lei-11033-21-dezembro-2004-535177-normaatualizada-pl.pdf
+⁴ 🟢 QUASE VERDADEIRO — Fonte nível 3 (InfoMoney): "MP 1.303 cai no Congresso: veja como fica a tributação dos investimentos agora" — https://www.infomoney.com.br/minhas-financas/mp-1-303-cai-no-congresso-veja-como-fica-a-tributacao-dos-investimentos-agora/
+⁵ 🟢 QUASE VERDADEIRO — Fonte nível 3 (InvestNews): "Com o fim da MP 1.303, veja como fica o IR sobre cada tipo de investimento" — https://investnews.com.br/investimentos/com-o-fim-da-mp-1-303-veja-como-fica-o-ir-sobre-cada-tipo-de-investimento/
+⁶ ⚪ SEM PROVAS em nível 1–2 (página oficial não aberta) — Decreto 6.306/2007 compilado: https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2007/decreto/d6306compilado.htm
+───────────────────────────────────────

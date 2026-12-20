@@ -200,8 +200,10 @@ Ponte adotada (migration `0007`, criada só se `investimentos.carteira` existir 
 
 ## 12. Deploy e reversão
 
-- **UP**: aplicar `0001` a `0008` em ordem (Supabase CLI `supabase db push` ou `apply_migration`). Expor o schema `financas` na API (Settings → API → Exposed schemas) ou criar wrappers em `public`.
+- **UP**: aplicar `0001` a `0009` em ordem (Supabase CLI `supabase db push` ou `apply_migration`). Expor o schema `financas` na API (Settings → API → Exposed schemas) ou criar wrappers em `public`.
 - **DOWN**: `20261220000001_financas_core.down.sql` → `DROP SCHEMA financas CASCADE` (destrutivo; fazer `pg_dump -n financas` antes). Não toca no `investimentos` legado.
+- **Deploy feito em 20/12/2026 no julio-hub (sxlbzazyezogjkfpadwn)**: o schema antigo `financas` foi renomeado para `financas_legado` (as views `public.financas_*_view` continuam funcionando), e depois foram aplicadas as migrations `0001` a `0009`. O caso B foi testado no banco real como `authenticated`, com os dados desfeitos ao final, e bateu em todos os valores. A trava de escrita foi testada numa transação separada: a escrita direta é recusada e a ponte é negada para `authenticated`. DOWN completo: `DROP SCHEMA financas CASCADE; ALTER SCHEMA financas_legado RENAME TO financas;`.
+- **Front**: projeto Lovable "Finanças Julio" (40653d7d-7404-4b98-b62b-e17499188ccb), no workspace iDVL. Ele consome o schema pelo cliente externo.
 - **Testes locais**: `tests/run.sh` (Postgres 16; cria o banco `financas_test`, aplica stubs de `auth`, migrations e as 7 suítes).
 
 ───────────────────────────────────────

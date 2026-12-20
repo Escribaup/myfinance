@@ -1,3 +1,4 @@
+NOTICE:  database "financas_test" does not exist, skipping
 ▶ migration 20261220000001_financas_core.sql
 ▶ migration 20261220000002_financas_operacoes.sql
 ▶ migration 20261220000003_financas_relatorios.sql
@@ -6,6 +7,7 @@
 ▶ migration 20261220000006_financas_categorizacao_importacao.sql
 ▶ migration 20261220000007_financas_ponte_legado.sql
 ▶ migration 20261220000008_financas_endurecimento.sql
+▶ migration 20261220000009_financas_search_path.sql
 
 ════════ 1_caso_b.sql ════════
 ── Lançamentos (Σ D = Σ C por lançamento) ──
@@ -198,7 +200,7 @@ psql:tests/2_integridade.sql:138: NOTICE:  ✔ RLS: intruso vê 0 lançamentos e
 ════════ 3_cartao.sql ════════
             lancar_rapido             
 --------------------------------------
- 4fb1a3ef-dbbc-4f68-8f6d-8580fa355bd5
+ e04ebda4-f157-40ef-a51c-15ac473e8756
 (1 row)
 
 ── Faturas após compras
@@ -226,12 +228,12 @@ psql:tests/2_integridade.sql:138: NOTICE:  ✔ RLS: intruso vê 0 lançamentos e
 
              pagar_fatura             
 --------------------------------------
- ebc2d07d-5efe-4b36-8ba2-2766396c7b2f
+ bf09fe3c-71ce-4dbc-bbd4-156637b2e1eb
 (1 row)
 
             lancar_encargo            
 --------------------------------------
- 44b94f61-c4d7-474a-90b1-31ca41740e6a
+ 7bfaa639-9c85-415e-9086-ab41a5c5b863
 (1 row)
 
  concilia 
@@ -320,22 +322,22 @@ psql:tests/3_cartao.sql:126: NOTICE:  ✔ estorno de compra parcelada: crédito 
 psql:tests/4_investimentos.sql:19: ERROR:  permission denied for function upsert_cdi
             marcar_posicao            
 --------------------------------------
- b698edc5-a008-478a-8a30-ec615a8f5952
+ a6992913-3533-4aa8-a071-a2e90472c10e
 (1 row)
 
             marcar_posicao            
 --------------------------------------
- 222a592c-e46b-4605-8b51-46e328b6909f
+ c068ca4c-60b9-40d7-a0f5-522febd1cfea
 (1 row)
 
             marcar_posicao            
 --------------------------------------
- 3ca86e5c-1c7a-43b2-82cb-f27028868672
+ 9f481038-1d95-465a-a9d9-0ae51b62282a
 (1 row)
 
             marcar_posicao            
 --------------------------------------
- 42391689-036f-4341-952f-560d5fbd5a2c
+ 72449472-1647-4c81-8367-d31c3342ec8b
 (1 row)
 
 ── CDI acumulado dez/26 (01/12 → 31/12)
@@ -347,8 +349,8 @@ psql:tests/4_investimentos.sql:19: ERROR:  permission denied for function upsert
 ── Painel de investimentos em 31/12/2026
          nome          | periodo | valor_final | ganho  | ret_bruto_pct | ret_liq_pct | cdi_pct | pct_cdi_bruto | pct_cdi_liq 
 -----------------------+---------+-------------+--------+---------------+-------------+---------+---------------+-------------
- CDB 110% CDI 2028     | inicio  |    10116.14 | 116.14 |        1.1614 |      0.9001 |  1.0553 |        110.06 |       85.30
  CDB Liquidez 100% CDI | inicio  |    10105.53 | 105.53 |        1.0553 |      0.8179 |  1.0553 |        100.00 |       77.51
+ CDB 110% CDI 2028     | inicio  |    10116.14 | 116.14 |        1.1614 |      0.9001 |  1.0553 |        110.06 |       85.30
  LCA 95% CDI           | inicio  |    10100.23 | 100.23 |        1.0023 |      1.0023 |  1.0553 |         94.98 |       94.98
  Carteira              | inicio  |    30321.90 | 321.90 |        1.0730 |      0.9068 |  1.0553 |        101.68 |       85.93
 (4 rows)
@@ -369,17 +371,17 @@ psql:tests/4_investimentos.sql:86: NOTICE:  ✔ resgate contabilizado (bruto, IR
 ════════ 5_categorizacao_importacao.sql ════════
             lancar_rapido             
 --------------------------------------
- fc686d8b-7c9f-49da-80a2-71286e924c92
+ dbb83ab1-7747-4b81-afad-3f73c6869ad1
 (1 row)
 
             lancar_rapido             
 --------------------------------------
- d4fe5978-33f9-4fb1-9a0e-33d6d49d7de7
+ a77e6ad2-2cef-46bb-8ea8-3b623bd347da
 (1 row)
 
             lancar_rapido             
 --------------------------------------
- f8071de2-f830-4ded-b084-e5eb8c1d92d0
+ a59615f5-a6c3-4cf9-acb0-497bf35ec39a
 (1 row)
 
 ── Regras com prioridade: "UBER EATS" (10) antes de "UBER" (20)
@@ -405,12 +407,12 @@ psql:tests/4_investimentos.sql:86: NOTICE:  ✔ resgate contabilizado (bruto, IR
 ── Aprendizado: "PADARIA PAO QUENTE" lançada 4x em Mercado; 2 corrigidas em massa para Padaria e açougue
             lancar_rapido             
 --------------------------------------
- 60ebcf97-838d-470a-94d6-5c32cd3bc975
+ 3d877faa-c84e-429e-919d-0084a4b3de68
 (1 row)
 
             lancar_rapido             
 --------------------------------------
- 6e9edd06-4630-4c02-a246-64026ae13db4
+ 39400cd8-6b09-4cc8-8027-207b211d4c40
 (1 row)
 
    edição em massa: 2 lançamentos → Padaria e açougue

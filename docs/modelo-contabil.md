@@ -240,6 +240,13 @@ Ponte adotada (migration `0007`, criada só se `investimentos.carteira` existir 
 - Carga: 10 transações, 6 lançadas e 4 anteriores ao início. Abertura de R$ 145,45. Saldo de R$ 129,58 em 21/12, igual ao do BB (diferença 0).
 - Os Pix de 18/11 (R$ 4.000,00) e 09/12 (R$ 4.750,00) casaram com as entradas no Nubank e no Itaú, e 1.1.3.03 zerou.
 
+**Caixa (21/12/2026).** Duas contas no app, as duas no grupo disponível, porque `vincular_conta_externa` só aceita disponível ou cartão:
+- "1.1.1.08 Caixa — conta": conta corrente, saldo de −R$ 187,67 (no cheque especial; limite de R$ 2.000). 7 transações lançadas e 5 anteriores ao início.
+- "1.1.1.09 Caixa — poupança": R$ 175,48. 4 lançadas e 2 anteriores; os créditos de valor zero não entram.
+- Regras (prioridade 10, cada uma só na conta dela): "MENSALIDADE CESTA" vai para 5.09.2.01, "COBRANCA DE JUROS" para 5.10.1.04, "DEBITO DE IOF" para 5.10.1.02, e "CREDITO JUROS"/"CORRECAO MONETARIA" (poupança) para 4.02.1.01. "SEGURADORA" (seguro de vida/saúde) fica para revisão.
+- Ficaram de fora: o cheque especial, que já aparece no saldo negativo da conta, e o empréstimo com garantia de imóvel, quitado (120 de 120 parcelas).
+- Diferença 0 nas duas contas.
+
 ## 12. Deploy e reversão
 
 - **UP**: aplicar `0001` a `0014` em ordem (Supabase CLI `supabase db push` ou `apply_migration`). Expor o schema `financas` na API (Settings → API → Exposed schemas) ou criar wrappers em `public`.

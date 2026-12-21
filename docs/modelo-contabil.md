@@ -234,7 +234,11 @@ Ponte adotada (migration `0007`, criada só se `investimentos.carteira` existir 
 - Resultado: faturas 11/2026 (R$ 9.008,27) e 12/2026 (R$ 10.666,85) iguais às da XP e quitadas; fatura 01/2027 em aberto com R$ 10.908,91. A Belvo não entregou as parcelas 9 e 10 de uma compra de 10x; a extrapolação as recriou, e a parcela 10 fecha a fatura de novembro.
 - Conciliação do cartão: app R$ 34.649,52 × Belvo R$ 34.914,14 (−264,62), em análise: provavelmente compras recentes que a Belvo ainda não entregou.
 - Conta XP: abertura de R$ 4,53, 2 Pix próprios lançados, 2 pagamentos de fatura como espelho e diferença 0 (R$ 9,41 em 14/12).
-- 1.1.3.03 passou de +10.930,00 para −8.750,00. Os Pix que entraram na XP (13/11 R$ 9.010,00 e 14/12 R$ 10.670,00) casam com saídas do Itaú. A diferença vem de dois recebimentos com origem no BB, conta ainda não conectada: R$ 4.000,00 no Nubank em 18/11 e R$ 4.750,00 no Itaú em 09/12. O BB só recebe honorários de serviço autônomo prestado à SEFA-PR, paga a tarifa e repassa o restante para o Itaú ou o Nubank. O saldo zera quando o BB for conectado.
+- 1.1.3.03 passou de +10.930,00 para −8.750,00. Os Pix que entraram na XP (13/11 R$ 9.010,00 e 14/12 R$ 10.670,00) casam com saídas do Itaú. A diferença vem de dois recebimentos com origem no BB, conta ainda não conectada: R$ 4.000,00 no Nubank em 18/11 e R$ 4.750,00 no Itaú em 09/12. O BB só recebe honorários de serviço autônomo prestado à SEFA-PR, paga a tarifa e repassa o restante para o Itaú ou o Nubank. Com o BB conectado, o saldo zerou.
+
+**Banco do Brasil (21/12/2026).** Conta 1.1.1.07 "BB — conta". O BB só recebe os honorários de serviço autônomo prestado à SEFA-PR (crédito "Recebimento Fornecedor", pagador Governo do Paraná), paga a tarifa do pacote e repassa o restante por Pix para o Itaú ou o Nubank. Duas regras, de prioridade 10 e só nessa conta: "RECEBIMENTO FORNECEDOR" vai para 4.01.2.02 "Honorários e serviços" e "TARIFA PACOTE" vai para 5.09.2.01 "Tarifas bancárias". O honorário entra pelo valor **líquido** creditado. O bruto, com IRRF/INSS retidos, fica para quando houver informe ou RPA.
+- Carga: 10 transações, 6 lançadas e 4 anteriores ao início. Abertura de R$ 145,45. Saldo de R$ 129,58 em 21/12, igual ao do BB (diferença 0).
+- Os Pix de 18/11 (R$ 4.000,00) e 09/12 (R$ 4.750,00) casaram com as entradas no Nubank e no Itaú, e 1.1.3.03 zerou.
 
 ## 12. Deploy e reversão
 

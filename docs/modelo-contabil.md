@@ -234,7 +234,7 @@ Ponte adotada (migration `0007`, criada só se `investimentos.carteira` existir 
 - Resultado: faturas 11/2026 (R$ 9.008,27) e 12/2026 (R$ 10.666,85) iguais às da XP e quitadas; fatura 01/2027 em aberto com R$ 10.908,91. A Belvo não entregou as parcelas 9 e 10 de uma compra de 10x; a extrapolação as recriou, e a parcela 10 fecha a fatura de novembro.
 - Conciliação do cartão: app R$ 34.649,52 × Belvo R$ 34.914,14 (−264,62), em análise: provavelmente compras recentes que a Belvo ainda não entregou.
 - Conta XP: abertura de R$ 4,53, 2 Pix próprios lançados, 2 pagamentos de fatura como espelho e diferença 0 (R$ 9,41 em 14/12).
-- 1.1.3.03 passou de +10.930,00 para −8.750,00. Os Pix que entraram na XP (R$ 19.680,00) vieram, em parte, de uma conta própria ainda não conectada; o saldo zera quando essa conta entrar.
+- 1.1.3.03 passou de +10.930,00 para −8.750,00. Os Pix que entraram na XP (13/11 R$ 9.010,00 e 14/12 R$ 10.670,00) casam com saídas do Itaú. A diferença vem de dois recebimentos com origem no BB, conta ainda não conectada: R$ 4.000,00 no Nubank em 18/11 e R$ 4.750,00 no Itaú em 09/12. O BB só recebe honorários de serviço autônomo prestado à SEFA-PR, paga a tarifa e repassa o restante para o Itaú ou o Nubank. O saldo zera quando o BB for conectado.
 
 ## 12. Deploy e reversão
 

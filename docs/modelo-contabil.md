@@ -218,15 +218,22 @@ Ponte adotada (migration `0007`, criada só se `investimentos.carteira` existir 
   2. A fatura 11/2026 do Nubank soma R$ 6.275,47, e as transações disponíveis só R$ 6.250,57. Os R$ 24,90 são parcela de compra anterior à janela de 12 meses do Open Finance e entraram como "Saldo de abertura — parcelas anteriores ao histórico" (D 3.1.1.01 / C cartão).
 - Resultado: limite usado no app R$ 20.932,79 × Belvo R$ 20.932,81. Os R$ 0,02 restantes são centavos fracionários das faturas Nubank (ex.: 4.287,8021).
 
+**Itaú (21/12/2026, migration 0012).** O Itaú identifica pagamento de fatura de outra forma. No cartão vem um crédito "PAGAMENTO DEBITO AUTOMATICO" ou "PAGAMENTO COM SALDO", e não `PAGAMENTO_FATURA`. Na conta vem categoria *Credits & Loans / Credit Card*. A 0012 isola essas regras em `_of_pag_cartao`/`_of_pag_conta`. Outra diferença: no Itaú, as parcelas de uma compra repetem a data da compra e trazem `bill_forecast_date` (AAAA-MM).
+- Cartão Personnalité Black: 136 lançadas e 1 anterior. Diferença 0 (R$ 36.551,92).
+- Cartão Uniclass Platinum: 37 lançadas e 1 anterior. Diferença 0 (R$ 2.050,87). O pagamento antecipado de R$ 535,73 (14/12) caiu pela FIFO na fatura 12/2026, mas pertence à de 01/2027. Ele foi estornado e relançado com `pagar_fatura` na fatura certa, e as transações externas foram religadas ao novo lançamento.
+- Conta corrente: 108 lançadas e 5 espelhos, que são os 5 pagamentos de fatura casados com os cartões. A abertura é de R$ 783,07, o saldo de 31/10 no extrato do banco. A sincronização usou o saldo de 18/12 (R$ 29.418,99), último dia que a Belvo trouxe. O saldo da conta em `list_accounts` já inclui os lançamentos de 19/12, que só chegam na carga seguinte. **Lição:** o saldo que se informa à sincronização tem de ser da mesma data da última transação recebida.
+- Cofrinhos Itaú são CDBs. Foi criada a conta 1.1.2.03 "Itaú Cofrinhos (CDB)" e uma regra (prioridade 10, "COFRINHOS", só na conta Itaú) que trata aplicação e resgate como transferência, e não como receita ou despesa.
+
 ## 12. Deploy e reversão
 
-- **UP**: aplicar `0001` a `0011` em ordem (Supabase CLI `supabase db push` ou `apply_migration`). Expor o schema `financas` na API (Settings → API → Exposed schemas) ou criar wrappers em `public`.
+- **UP**: aplicar `0001` a `0012` em ordem (Supabase CLI `supabase db push` ou `apply_migration`). Expor o schema `financas` na API (Settings → API → Exposed schemas) ou criar wrappers em `public`.
 - **DOWN**: `20261220000001_financas_core.down.sql` → `DROP SCHEMA financas CASCADE` (destrutivo; fazer `pg_dump -n financas` antes). Não toca no `investimentos` legado.
 - **Deploy feito em 20/12/2026 no julio-hub (sxlbzazyezogjkfpadwn)**: o schema antigo `financas` foi renomeado para `financas_legado` (as views `public.financas_*_view` continuam funcionando), e depois foram aplicadas as migrations `0001` a `0009`. O caso B foi testado no banco real como `authenticated`, com os dados desfeitos ao final, e bateu em todos os valores. A trava de escrita foi testada numa transação separada: a escrita direta é recusada e a ponte é negada para `authenticated`. DOWN completo: `DROP SCHEMA financas CASCADE; ALTER SCHEMA financas_legado RENAME TO financas;`.
+- **0012 (pagamento de fatura multibanco)**: `_of_pag_cartao`, `_of_pag_conta` e `sincronizar_open_finance` recriada. DOWN no cabeçalho (reaplicar a função da 0010 e DROP das duas auxiliares). Aplicada no julio-hub em 21/12/2026.
 - **0011 (ajustes da carga real)**: `grupo_externo`, `_stage_belvo`, `_of_pagamento` FIFO. DOWN no cabeçalho.
 - **0010 (Open Finance)**: DOWN no cabeçalho da própria migration (DROP das funções e tabelas novas, DROP das colunas `revisado`/`origem_externa` após recriar `v_razao`; reaplicar `reclassificar()` de 0002, `sugerir_conta()` e `inicio()` de 0006).
 - **Front**: projeto Lovable "Finanças Julio" (40653d7d-7404-4b98-b62b-e17499188ccb), no workspace iDVL. Ele consome o schema pelo cliente externo.
-- **Testes locais**: `tests/run.sh` (Postgres 16; cria o banco `financas_test`, aplica stubs de `auth`, migrations e as 9 suítes).
+- **Testes locais**: `tests/run.sh` (Postgres 16; cria o banco `financas_test`, aplica stubs de `auth`, migrations e as 10 suítes).
 
 ───────────────────────────────────────
 **NOTAS E VERIFICAÇÃO** (detalhes em `docs/fact-check.md`)

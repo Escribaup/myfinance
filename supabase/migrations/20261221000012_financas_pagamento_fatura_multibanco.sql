@@ -266,3 +266,4 @@ END $$;
 
 REVOKE EXECUTE ON FUNCTION financas.sincronizar_open_finance(uuid,text,text,numeric,jsonb,date) FROM PUBLIC, authenticated, anon;
 GRANT EXECUTE ON FUNCTION financas.sincronizar_open_finance(uuid,text,text,numeric,jsonb,date) TO service_role;
+REVOKE EXECUTE ON FUNCTION financas._of_pag_cartao(jsonb), financas._of_pag_conta(jsonb) FROM PUBLIC, anon;

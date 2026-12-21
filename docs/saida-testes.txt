@@ -10,6 +10,7 @@
 ▶ migration 20261220000010_financas_open_finance.sql
 ▶ migration 20261221000011_financas_open_finance_ajustes.sql
 ▶ migration 20261221000012_financas_pagamento_fatura_multibanco.sql
+▶ migration 20261221000013_financas_xp_modo_fatura.sql
 
 ════════ 10_pagamento_multibanco.sql ════════
  configurar_familia 
@@ -19,17 +20,17 @@
 
         vincular_conta_externa        
 --------------------------------------
- 957d1cb6-1107-4ee6-9d5f-dc5da13b1667
+ 8141edab-a20b-49f5-ace7-bf2390f0c423
 (1 row)
 
         vincular_conta_externa        
 --------------------------------------
- 46717db1-a6d4-4b5e-a181-200c214b8ee3
+ 4277e75d-fe1b-46e6-ac09-b49a8215f5f6
 (1 row)
 
         vincular_conta_externa        
 --------------------------------------
- b2a7c4c0-2983-4e32-9b6d-aa187bace4e9
+ a9e3d34c-af1d-44b9-bd46-d9623ea052a3
 (1 row)
 
  _stage_belvo 
@@ -49,15 +50,43 @@
 
 psql:tests/10_pagamento_multibanco.sql:71: NOTICE:  ✔ pagamento Itaú: cartão = pagamento, conta = espelho, cartão certo, conciliação ok
 
+════════ 11_xp_modo_fatura.sql ════════
+ configurar_familia 
+--------------------
+ 
+(1 row)
+
+        vincular_conta_externa        
+--------------------------------------
+ 055b3805-562e-4474-a331-2ec512179798
+(1 row)
+
+        vincular_conta_externa        
+--------------------------------------
+ c2c5c127-4c02-4f14-a972-63cf84a075e7
+(1 row)
+
+ _stage_belvo 
+--------------
+            8
+(1 row)
+
+ _stage_belvo 
+--------------
+            4
+(1 row)
+
+psql:tests/11_xp_modo_fatura.sql:82: NOTICE:  ✔ XP: parcelas agrupadas, faturas por vencimento/lançamento, pagamentos e espelhos, conciliação ok
+
 ════════ 1_caso_b.sql ════════
 ── Lançamentos (Σ D = Σ C por lançamento) ──
  #  | competencia | pagamento  |       tipo       |           descricao            | debitos  | creditos 
 ----+-------------+------------+------------------+--------------------------------+----------+----------
-  6 | 30/11/2026  | 30/11/2026 | abertura         | Saldo de abertura              | 10000.00 | 10000.00
-  7 | 15/12/2026  | 28/12/2026 | compra_cartao    | Notebook (6x)                  |  6000.00 |  6000.00
-  8 | 18/12/2026  | 28/12/2026 | compra_cartao    | Mercado                        |   600.00 |   600.00
-  9 | 05/12/2026  | 05/12/2026 | normal           | Salário                        | 15000.00 | 15000.00
- 10 | 28/12/2026  | 28/12/2026 | pagamento_fatura | Pagamento fatura Teste 12/2026 |  1600.00 |  1600.00
+ 14 | 30/11/2026  | 30/11/2026 | abertura         | Saldo de abertura              | 10000.00 | 10000.00
+ 15 | 15/12/2026  | 28/12/2026 | compra_cartao    | Notebook (6x)                  |  6000.00 |  6000.00
+ 16 | 18/12/2026  | 28/12/2026 | compra_cartao    | Mercado                        |   600.00 |   600.00
+ 17 | 05/12/2026  | 05/12/2026 | normal           | Salário                        | 15000.00 | 15000.00
+ 18 | 28/12/2026  | 28/12/2026 | pagamento_fatura | Pagamento fatura Teste 12/2026 |  1600.00 |  1600.00
 (5 rows)
 
 ── Faturas ──
@@ -166,17 +195,17 @@ psql:tests/1_caso_b.sql:143: NOTICE:  ══ CASO B: 100% APROVADO ══
 
 ════════ 2_integridade.sql ════════
 ── T1: lançamento desbalanceado (D 100 / C 90) inserido direto nas tabelas → COMMIT deve falhar
-psql:tests/2_integridade.sql:27: ERROR:  Lançamento #11 "Desbalanceado" desbalanceado: débitos 100.00 ≠ créditos 90.00
+psql:tests/2_integridade.sql:27: ERROR:  Lançamento #19 "Desbalanceado" desbalanceado: débitos 100.00 ≠ créditos 90.00
 CONTEXT:  PL/pgSQL function financas.verificar_balanceamento(uuid) line 13 at RAISE
 SQL statement "SELECT financas.verificar_balanceamento(NEW.id)"
 PL/pgSQL function financas.tg_balanceamento() line 4 at PERFORM
 ── T2: lançamento com uma única partida → COMMIT deve falhar
-psql:tests/2_integridade.sql:36: ERROR:  Lançamento #12 "Uma perna só" precisa de ao menos 2 partidas (tem 1)
+psql:tests/2_integridade.sql:36: ERROR:  Lançamento #20 "Uma perna só" precisa de ao menos 2 partidas (tem 1)
 CONTEXT:  PL/pgSQL function financas.verificar_balanceamento(uuid) line 9 at RAISE
 SQL statement "SELECT financas.verificar_balanceamento(NEW.id)"
 PL/pgSQL function financas.tg_balanceamento() line 4 at PERFORM
 ── T3: registrar() via RPC desbalanceado → deve falhar
-psql:tests/2_integridade.sql:40: ERROR:  Lançamento #13 "RPC desbal" desbalanceado: débitos 100.00 ≠ créditos 99.99
+psql:tests/2_integridade.sql:40: ERROR:  Lançamento #21 "RPC desbal" desbalanceado: débitos 100.00 ≠ créditos 99.99
 CONTEXT:  PL/pgSQL function financas.verificar_balanceamento(uuid) line 13 at RAISE
 SQL statement "SELECT financas.verificar_balanceamento(NEW.id)"
 PL/pgSQL function financas.tg_balanceamento() line 4 at PERFORM
@@ -187,7 +216,7 @@ SQL statement "INSERT INTO financas.partidas (lancamento_id, familia_id, conta_i
       VALUES (v_l1, v_fam, v_conta.id, v_d, v_c, v_item->>'historico')"
 PL/pgSQL function financas.registrar(jsonb) line 57 at SQL statement
 ── T5: disponível com data_pagamento ≠ competência inserido direto → COMMIT deve falhar
-psql:tests/2_integridade.sql:54: ERROR:  Lançamento #15 movimenta disponível: data_pagamento (2026-12-05) deve ser igual à data_competencia (2026-11-30). Use financas.registrar() para desdobrar via contas a receber/pagar.
+psql:tests/2_integridade.sql:54: ERROR:  Lançamento #23 movimenta disponível: data_pagamento (2026-12-05) deve ser igual à data_competencia (2026-11-30). Use financas.registrar() para desdobrar via contas a receber/pagar.
 CONTEXT:  PL/pgSQL function financas.verificar_balanceamento(uuid) line 20 at RAISE
 SQL statement "SELECT financas.verificar_balanceamento(NEW.id)"
 PL/pgSQL function financas.tg_balanceamento() line 4 at PERFORM
@@ -240,7 +269,7 @@ psql:tests/2_integridade.sql:138: NOTICE:  ✔ RLS: intruso vê 0 lançamentos e
 ════════ 3_cartao.sql ════════
             lancar_rapido             
 --------------------------------------
- 3aaabad0-d0b8-458b-a1f3-e428ef0ab0a9
+ 3251c319-14c7-49fd-acea-406245e5f364
 (1 row)
 
 ── Faturas após compras
@@ -268,12 +297,12 @@ psql:tests/2_integridade.sql:138: NOTICE:  ✔ RLS: intruso vê 0 lançamentos e
 
              pagar_fatura             
 --------------------------------------
- 497f7fa3-7c96-4640-8d9d-00b7ee7e5f16
+ d1733af0-4252-40ed-877c-a1938a9c2fe9
 (1 row)
 
             lancar_encargo            
 --------------------------------------
- 77bbeac7-018e-4e17-80a4-87cbdeaa7352
+ c4586dee-88b1-4392-b5ab-8c5a6d6ec732
 (1 row)
 
  concilia 
@@ -362,22 +391,22 @@ psql:tests/3_cartao.sql:126: NOTICE:  ✔ estorno de compra parcelada: crédito 
 psql:tests/4_investimentos.sql:19: ERROR:  permission denied for function upsert_cdi
             marcar_posicao            
 --------------------------------------
- 7f2280e9-cd7d-4a7f-a6c6-291934ac2ac6
+ 465a098d-e85b-4eee-a816-787fdf0b3cda
 (1 row)
 
             marcar_posicao            
 --------------------------------------
- e2352620-c9e9-4a8b-990f-f76f05fd126e
+ c7b027d0-eb2e-45e4-bde1-9885bfa1d0dd
 (1 row)
 
             marcar_posicao            
 --------------------------------------
- 12584f5b-bb9f-484d-a2f7-901225d49d63
+ 44a425c3-61eb-4f02-9621-0aeb4eb9941a
 (1 row)
 
             marcar_posicao            
 --------------------------------------
- 31dfb666-7b8f-450f-a23a-0326d736cac3
+ 67e29438-03ef-4fc8-99bb-57b638154e1a
 (1 row)
 
 ── CDI acumulado dez/26 (01/12 → 31/12)
@@ -389,9 +418,9 @@ psql:tests/4_investimentos.sql:19: ERROR:  permission denied for function upsert
 ── Painel de investimentos em 31/12/2026
          nome          | periodo | valor_final | ganho  | ret_bruto_pct | ret_liq_pct | cdi_pct | pct_cdi_bruto | pct_cdi_liq 
 -----------------------+---------+-------------+--------+---------------+-------------+---------+---------------+-------------
- CDB 110% CDI 2028     | inicio  |    10116.14 | 116.14 |        1.1614 |      0.9001 |  1.0553 |        110.06 |       85.30
  LCA 95% CDI           | inicio  |    10100.23 | 100.23 |        1.0023 |      1.0023 |  1.0553 |         94.98 |       94.98
  CDB Liquidez 100% CDI | inicio  |    10105.53 | 105.53 |        1.0553 |      0.8179 |  1.0553 |        100.00 |       77.51
+ CDB 110% CDI 2028     | inicio  |    10116.14 | 116.14 |        1.1614 |      0.9001 |  1.0553 |        110.06 |       85.30
  Carteira              | inicio  |    30321.90 | 321.90 |        1.0730 |      0.9068 |  1.0553 |        101.68 |       85.93
 (4 rows)
 
@@ -411,17 +440,17 @@ psql:tests/4_investimentos.sql:86: NOTICE:  ✔ resgate contabilizado (bruto, IR
 ════════ 5_categorizacao_importacao.sql ════════
             lancar_rapido             
 --------------------------------------
- d9f37a28-4e62-4bf5-a46d-95e0c3122fde
+ fd21a001-088a-42f8-b010-119c430f69fd
 (1 row)
 
             lancar_rapido             
 --------------------------------------
- 1d8b8ca2-709b-4177-bfc3-70fd2a16af8f
+ 2b7216bb-4d5b-49b7-99b8-796d094008d6
 (1 row)
 
             lancar_rapido             
 --------------------------------------
- 2f2c5c78-fb8c-40a2-9243-0002976a52e9
+ 18be09b4-2674-4716-a5b9-78f5ab6f42a6
 (1 row)
 
 ── Regras com prioridade: "UBER EATS" (10) antes de "UBER" (20)
@@ -447,12 +476,12 @@ psql:tests/4_investimentos.sql:86: NOTICE:  ✔ resgate contabilizado (bruto, IR
 ── Aprendizado: "PADARIA PAO QUENTE" lançada 4x em Mercado; 2 corrigidas em massa para Padaria e açougue
             lancar_rapido             
 --------------------------------------
- d5f43022-76a7-4261-9ed1-7dea93809bd8
+ 83ef9332-86da-47e5-9b4f-9fa5c5f199bf
 (1 row)
 
             lancar_rapido             
 --------------------------------------
- 48396238-6b43-4a77-a8f1-c5ba5445b940
+ c6ab73ae-51f4-4b07-b586-c33fbe1a3f23
 (1 row)
 
    edição em massa: 2 lançamentos → Padaria e açougue
@@ -576,12 +605,12 @@ psql:tests/7_endurecimento.sql:85: NOTICE:  ✔ P6: estorno de parcelado zera fa
 psql:tests/8_open_finance.sql:29: NOTICE:  ✔ authenticated não executa sincronizar_open_finance
         vincular_conta_externa        
 --------------------------------------
- aa8f5317-ab5d-4ccf-b24b-73ddf5f628f1
+ 844864ff-17ed-44f4-9b51-e2484eb8dd6c
 (1 row)
 
         vincular_conta_externa        
 --------------------------------------
- 75596bc9-bf4c-4b30-8c36-b36ebe172ff0
+ d18769c8-ba48-49f6-b55b-17b021d75129
 (1 row)
 
 ── Sincronização 1: cartão (uso informado 3.520,00) e conta (saldo 7.000,00)
@@ -689,7 +718,7 @@ psql:tests/8_open_finance.sql:237: NOTICE:  ✔ OF3: marcar_revisado, reclassifi
 psql:tests/9_open_finance_ajustes.sql:22: NOTICE:  ✔ authenticated não executa _stage_belvo
         vincular_conta_externa        
 --------------------------------------
- 09dfb01c-59c6-4383-8713-c9ce79dad4bf
+ 99db6a34-700c-42d7-8134-f9059ba67b82
 (1 row)
 
 psql:tests/9_open_finance_ajustes.sql:56: NOTICE:  ✔ estágio: 6 pendentes, parcelas no mesmo grupo

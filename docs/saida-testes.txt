@@ -8,6 +8,7 @@
 ▶ migration 20261220000008_financas_endurecimento.sql
 ▶ migration 20261220000009_financas_search_path.sql
 ▶ migration 20261220000010_financas_open_finance.sql
+▶ migration 20261221000011_financas_open_finance_ajustes.sql
 
 ════════ 1_caso_b.sql ════════
 ── Lançamentos (Σ D = Σ C por lançamento) ──
@@ -200,7 +201,7 @@ psql:tests/2_integridade.sql:138: NOTICE:  ✔ RLS: intruso vê 0 lançamentos e
 ════════ 3_cartao.sql ════════
             lancar_rapido             
 --------------------------------------
- fdb2ecb5-902f-4b2d-8528-aeff10361d48
+ 1a9aad35-682e-4f7c-b71d-1255c6d09f20
 (1 row)
 
 ── Faturas após compras
@@ -228,12 +229,12 @@ psql:tests/2_integridade.sql:138: NOTICE:  ✔ RLS: intruso vê 0 lançamentos e
 
              pagar_fatura             
 --------------------------------------
- dee16802-c3a8-4d53-aa00-c6ef0ac9f502
+ cfff311a-5600-4bc0-be7c-b8ef7fd06ec1
 (1 row)
 
             lancar_encargo            
 --------------------------------------
- f5742b08-8728-4597-af2c-367fc53d15a4
+ e6815e04-7cd8-40c8-8aaa-a996c534fb4d
 (1 row)
 
  concilia 
@@ -322,22 +323,22 @@ psql:tests/3_cartao.sql:126: NOTICE:  ✔ estorno de compra parcelada: crédito 
 psql:tests/4_investimentos.sql:19: ERROR:  permission denied for function upsert_cdi
             marcar_posicao            
 --------------------------------------
- da438692-f7d3-4619-a699-6a928d6c5245
+ f6b420aa-8173-4f4c-9647-bbc78ccd5886
 (1 row)
 
             marcar_posicao            
 --------------------------------------
- 4fefbc06-4f96-48d0-862d-b6f256f3d320
+ a8287c55-eb6a-4bed-87f4-2c3f467f2155
 (1 row)
 
             marcar_posicao            
 --------------------------------------
- 9adf9a21-c516-4f01-890d-cbb2040f3b60
+ 91c2970e-6377-4dd8-964b-fc2a87bf1ac8
 (1 row)
 
             marcar_posicao            
 --------------------------------------
- cf62fdb2-3ba6-41e5-abb6-16a2f1f05a9e
+ ad830e4e-77c1-433f-a4f9-f592ccf63f10
 (1 row)
 
 ── CDI acumulado dez/26 (01/12 → 31/12)
@@ -349,9 +350,9 @@ psql:tests/4_investimentos.sql:19: ERROR:  permission denied for function upsert
 ── Painel de investimentos em 31/12/2026
          nome          | periodo | valor_final | ganho  | ret_bruto_pct | ret_liq_pct | cdi_pct | pct_cdi_bruto | pct_cdi_liq 
 -----------------------+---------+-------------+--------+---------------+-------------+---------+---------------+-------------
- CDB Liquidez 100% CDI | inicio  |    10105.53 | 105.53 |        1.0553 |      0.8179 |  1.0553 |        100.00 |       77.51
- CDB 110% CDI 2028     | inicio  |    10116.14 | 116.14 |        1.1614 |      0.9001 |  1.0553 |        110.06 |       85.30
  LCA 95% CDI           | inicio  |    10100.23 | 100.23 |        1.0023 |      1.0023 |  1.0553 |         94.98 |       94.98
+ CDB 110% CDI 2028     | inicio  |    10116.14 | 116.14 |        1.1614 |      0.9001 |  1.0553 |        110.06 |       85.30
+ CDB Liquidez 100% CDI | inicio  |    10105.53 | 105.53 |        1.0553 |      0.8179 |  1.0553 |        100.00 |       77.51
  Carteira              | inicio  |    30321.90 | 321.90 |        1.0730 |      0.9068 |  1.0553 |        101.68 |       85.93
 (4 rows)
 
@@ -371,17 +372,17 @@ psql:tests/4_investimentos.sql:86: NOTICE:  ✔ resgate contabilizado (bruto, IR
 ════════ 5_categorizacao_importacao.sql ════════
             lancar_rapido             
 --------------------------------------
- 076c8a70-7d93-4e15-ae00-398c58e29f03
+ 1e85aa9a-c9ba-48bd-85eb-4d167f805d86
 (1 row)
 
             lancar_rapido             
 --------------------------------------
- f0b5453a-02f9-4ec6-a540-277585846fab
+ b40f3d48-4a3a-4f76-9baa-0433b2e72f57
 (1 row)
 
             lancar_rapido             
 --------------------------------------
- 094694c3-862b-40bc-ad91-6d5f108e61fd
+ 83d8dc02-54aa-4c2b-ad32-5b7f7ad48ea2
 (1 row)
 
 ── Regras com prioridade: "UBER EATS" (10) antes de "UBER" (20)
@@ -407,12 +408,12 @@ psql:tests/4_investimentos.sql:86: NOTICE:  ✔ resgate contabilizado (bruto, IR
 ── Aprendizado: "PADARIA PAO QUENTE" lançada 4x em Mercado; 2 corrigidas em massa para Padaria e açougue
             lancar_rapido             
 --------------------------------------
- 449522d4-26aa-4ab1-880d-dace03c01e15
+ d571fac1-8fa2-4449-a130-ca86978482af
 (1 row)
 
             lancar_rapido             
 --------------------------------------
- b2f2b9d2-db7c-409e-9500-d786be6d2270
+ 90dcf165-e604-42f0-9f60-e366c2de93e2
 (1 row)
 
    edição em massa: 2 lançamentos → Padaria e açougue
@@ -536,12 +537,12 @@ psql:tests/7_endurecimento.sql:85: NOTICE:  ✔ P6: estorno de parcelado zera fa
 psql:tests/8_open_finance.sql:29: NOTICE:  ✔ authenticated não executa sincronizar_open_finance
         vincular_conta_externa        
 --------------------------------------
- 6e32d0a8-ffac-411f-b4ac-4408f3ec3838
+ 7a247386-c079-4133-be50-c865ad068915
 (1 row)
 
         vincular_conta_externa        
 --------------------------------------
- 265b2098-3285-4a5e-ad11-959359b70571
+ cd7a8b5c-470e-4e6d-9be2-e8845fd2e435
 (1 row)
 
 ── Sincronização 1: cartão (uso informado 3.520,00) e conta (saldo 7.000,00)
@@ -639,5 +640,20 @@ psql:tests/8_open_finance.sql:203: NOTICE:  ✔ OF2: reenvio idempotente; parcel
 (1 row)
 
 psql:tests/8_open_finance.sql:237: NOTICE:  ✔ OF3: marcar_revisado, reclassificar a partir de Não classificado, alerta revisar e aprendizado só de revisados
+
+════════ 9_open_finance_ajustes.sql ════════
+ configurar_familia 
+--------------------
+ 
+(1 row)
+
+psql:tests/9_open_finance_ajustes.sql:22: NOTICE:  ✔ authenticated não executa _stage_belvo
+        vincular_conta_externa        
+--------------------------------------
+ d8ae9384-058c-4fb7-9f1c-03d0d4a74a34
+(1 row)
+
+psql:tests/9_open_finance_ajustes.sql:56: NOTICE:  ✔ estágio: 6 pendentes, parcelas no mesmo grupo
+psql:tests/9_open_finance_ajustes.sql:81: NOTICE:  ✔ pagamentos FIFO, parcelas agrupadas, conciliação zerada: {"conta": "Cartão Banco Y", "diferenca": 0.00, "recebidas": 0, "saldo_app": 400.00, "por_status": {"lancada": 6}, "saldo_provedor": 400, "erros_nesta_execucao": 0}
 
 ✅ TODOS OS TESTES PASSARAM

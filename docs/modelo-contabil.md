@@ -194,10 +194,10 @@ Ponte adotada (migration `0007`, criada só se `investimentos.carteira` existir 
 | Situação | Tratamento |
 |---|---|
 | Transação `PENDING` | ignorada; só entra `PROCESSED` |
-| Compra parcelada no cartão | O Nubank manda todas as parcelas, futuras inclusive, cada uma com seu id. Elas viram **um** lançamento, agrupadas por cartão + `transacted_at` + descrição sem "n/N" + nº de parcelas. Parcela que faltar é extrapolada mês a mês; parcela que chegar depois só é vinculada. |
+| Compra parcelada no cartão | O Nubank manda todas as parcelas, futuras inclusive, cada uma com seu id. Elas viram **um** lançamento, agrupadas por conta + `transacted_at` + nº de parcelas (0011: no Nubank real, cada parcela pode vir com descrição e cartão virtual diferentes). Parcela que faltar é extrapolada mês a mês; parcela que chegar depois só é vinculada. |
 | Compra anterior a 01/11/2026 | Entra como **saldo de abertura** (D Patrimônio de abertura / C cartão), só com as parcelas em faturas a partir de nov/26. Se todas já venceram, a transação fica `anterior`. |
 | Crédito/estorno no cartão | `encargo_cartao` na fatura informada, para revisar |
-| Pagamento de fatura | O lado do cartão (`PAGAMENTO_FATURA`) gera o pagamento e o débito correspondente na conta vira `espelho`, sem duplicar. Se o lado do cartão não chegar em 7 dias, o pagamento é criado a partir da conta. |
+| Pagamento de fatura | O lado do cartão (`PAGAMENTO_FATURA`) gera o pagamento e o débito correspondente na conta vira `espelho`, sem duplicar. O pagamento abate a **fatura mais antiga com saldo**, mesmo ainda aberta, como o banco faz com o pagamento antecipado (0011). Se o lado do cartão não chegar em 7 dias, o pagamento é criado a partir da conta. |
 | Pix para CPF/CNPJ próprio | 1.1.3.03 "Transferências entre contas próprias" (revisado) |
 | Conta corrente | abertura = saldo informado − Σ movimentos desde a data de início (uma vez) |
 | Categoria | Ordem: regra → histórico **revisado** (≥ 60%) → mapa do provedor (no cartão; na conta, só para investimentos) → 5.12.1.01 "Não classificado" |
@@ -209,16 +209,24 @@ Ponte adotada (migration `0007`, criada só se `investimentos.carteira` existir 
 
 **OFX/CSV.** Continuam pelo pipeline `importar_extrato` → `confirmar_importacao` (0006), com a mesma deduplicação por `id_externo`.
 
-**Testes.** Suíte `tests/8_open_finance.sql`, com fixture no formato Belvo/Nubank.
+**Testes.** Suítes `tests/8_open_finance.sql` (fixture no formato Belvo/Nubank) e `tests/9_open_finance_ajustes.sql` (ajustes da 0011).
+
+**Carga inicial real (20–21/12/2026).** 59 transações da conta e 259 do cartão (Belvo guarda 12 meses: 22/12/2025 a 17/12/2026), gravadas com `_stage_belvo` e processadas com `sincronizar_open_finance(..., '[]')`.
+- Conta Nubank: saldo do app R$ 374,89 = saldo Belvo (diferença 0). 56 lançadas e 3 espelhos de pagamento de fatura.
+- Cartão Ultravioleta: 92 lançadas e 167 anteriores ao início. Duas correções:
+  1. Os pagamentos antecipados de 13/11 (R$ 6.226,67) e 15/12 (R$ 4.076,73) tinham caído na fatura errada. Foram estornados e relançados nas faturas 11/2026 e 12/2026; a regra FIFO da 0011 evita a repetição.
+  2. A fatura 11/2026 do Nubank soma R$ 6.275,47, e as transações disponíveis só R$ 6.250,57. Os R$ 24,90 são parcela de compra anterior à janela de 12 meses do Open Finance e entraram como "Saldo de abertura — parcelas anteriores ao histórico" (D 3.1.1.01 / C cartão).
+- Resultado: limite usado no app R$ 20.932,79 × Belvo R$ 20.932,81. Os R$ 0,02 restantes são centavos fracionários das faturas Nubank (ex.: 4.287,8021).
 
 ## 12. Deploy e reversão
 
-- **UP**: aplicar `0001` a `0010` em ordem (Supabase CLI `supabase db push` ou `apply_migration`). Expor o schema `financas` na API (Settings → API → Exposed schemas) ou criar wrappers em `public`.
+- **UP**: aplicar `0001` a `0011` em ordem (Supabase CLI `supabase db push` ou `apply_migration`). Expor o schema `financas` na API (Settings → API → Exposed schemas) ou criar wrappers em `public`.
 - **DOWN**: `20261220000001_financas_core.down.sql` → `DROP SCHEMA financas CASCADE` (destrutivo; fazer `pg_dump -n financas` antes). Não toca no `investimentos` legado.
 - **Deploy feito em 20/12/2026 no julio-hub (sxlbzazyezogjkfpadwn)**: o schema antigo `financas` foi renomeado para `financas_legado` (as views `public.financas_*_view` continuam funcionando), e depois foram aplicadas as migrations `0001` a `0009`. O caso B foi testado no banco real como `authenticated`, com os dados desfeitos ao final, e bateu em todos os valores. A trava de escrita foi testada numa transação separada: a escrita direta é recusada e a ponte é negada para `authenticated`. DOWN completo: `DROP SCHEMA financas CASCADE; ALTER SCHEMA financas_legado RENAME TO financas;`.
+- **0011 (ajustes da carga real)**: `grupo_externo`, `_stage_belvo`, `_of_pagamento` FIFO. DOWN no cabeçalho.
 - **0010 (Open Finance)**: DOWN no cabeçalho da própria migration (DROP das funções e tabelas novas, DROP das colunas `revisado`/`origem_externa` após recriar `v_razao`; reaplicar `reclassificar()` de 0002, `sugerir_conta()` e `inicio()` de 0006).
 - **Front**: projeto Lovable "Finanças Julio" (40653d7d-7404-4b98-b62b-e17499188ccb), no workspace iDVL. Ele consome o schema pelo cliente externo.
-- **Testes locais**: `tests/run.sh` (Postgres 16; cria o banco `financas_test`, aplica stubs de `auth`, migrations e as 8 suítes).
+- **Testes locais**: `tests/run.sh` (Postgres 16; cria o banco `financas_test`, aplica stubs de `auth`, migrations e as 9 suítes).
 
 ───────────────────────────────────────
 **NOTAS E VERIFICAÇÃO** (detalhes em `docs/fact-check.md`)

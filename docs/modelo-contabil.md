@@ -225,16 +225,29 @@ Ponte adotada (migration `0007`, criada só se `investimentos.carteira` existir 
 - Cofrinhos Itaú são CDBs. Foi criada a conta 1.1.2.03 "Itaú Cofrinhos (CDB)" e uma regra (prioridade 10, "COFRINHOS", só na conta Itaú) que trata aplicação e resgate como transferência, e não como receita ou despesa.
 - Abertura dos Cofrinhos em 01/11: R$ 270.637,54 **brutos**. A conta parte do saldo bruto de 30/11 no app (200.886,33), tira o rendimento de novembro (2.083,93), soma os resgates de novembro (84.835,14) e tira as aplicações (13.000,00). Os rendimentos brutos entram em 4.02.1.01 no fim de cada período informado pelo app: 2.083,93 em 30/11 e 1.330,42 em 17/12. Conferência: o saldo do app é de 200.886,33 em 30/11 e 202.216,75 em 17/12, igual ao do banco. O IR (diferença entre bruto e líquido, R$ 982,61 em 19/12) só é reconhecido no resgate.
 
+**XP (21/12/2026, migrations 0013 e 0014).** A XP organiza a fatura de outro jeito que Nubank e Itaú, e por isso `contas_externas.modo_fatura = 'vencimento'` no cartão XP:
+- A fatura de cada transação vem de `bill_due_date` (mês do vencimento). Sem ela, a fatura sai da `accounting_date` pelo dia de fechamento. `bill_forecast_date` é ignorada.
+- O fechamento é o 5º dia útil antes do vencimento (dia 15): 07/10, 09/11, 08/12. No app, o cartão ficou com fechamento no dia 9.
+- Parcelas: todas repetem a `date` da compra original. A 1ª parcela pode vir com centavos a mais (ex.: 337,17 × 337,10) e com a data 1 dia depois (data UTC). Da 2ª em diante, a descrição vem com cidade e "BR". A 0014 (`_of_reagrupar`) junta essas parcelas por nº de parcelas, 22 primeiros caracteres da descrição, valor a menos de R$ 1 e data a ±1 dia.
+- Pagamento: no cartão vem "Pagamento de fatura" ou "Pgto fatura"; na conta vem "PAGAMENTO DE FATURA" (boleto), que vira espelho.
+- Como as parcelas carregam a data original, a carga inicial precisou do histórico inteiro que a Belvo guarda (22/12/2025 em diante): 768 transações, 279 lançadas e 489 anteriores ao início.
+- Resultado: faturas 11/2026 (R$ 9.008,27) e 12/2026 (R$ 10.666,85) iguais às da XP e quitadas; fatura 01/2027 em aberto com R$ 10.908,91. A Belvo não entregou as parcelas 9 e 10 de uma compra de 10x; a extrapolação as recriou, e a parcela 10 fecha a fatura de novembro.
+- Conciliação do cartão: app R$ 34.649,52 × Belvo R$ 34.914,14 (−264,62), em análise: provavelmente compras recentes que a Belvo ainda não entregou.
+- Conta XP: abertura de R$ 4,53, 2 Pix próprios lançados, 2 pagamentos de fatura como espelho e diferença 0 (R$ 9,41 em 14/12).
+- 1.1.3.03 passou de +10.930,00 para −8.750,00. Os Pix que entraram na XP (R$ 19.680,00) vieram, em parte, de uma conta própria ainda não conectada; o saldo zera quando essa conta entrar.
+
 ## 12. Deploy e reversão
 
-- **UP**: aplicar `0001` a `0012` em ordem (Supabase CLI `supabase db push` ou `apply_migration`). Expor o schema `financas` na API (Settings → API → Exposed schemas) ou criar wrappers em `public`.
+- **UP**: aplicar `0001` a `0014` em ordem (Supabase CLI `supabase db push` ou `apply_migration`). Expor o schema `financas` na API (Settings → API → Exposed schemas) ou criar wrappers em `public`.
 - **DOWN**: `20261220000001_financas_core.down.sql` → `DROP SCHEMA financas CASCADE` (destrutivo; fazer `pg_dump -n financas` antes). Não toca no `investimentos` legado.
 - **Deploy feito em 20/12/2026 no julio-hub (sxlbzazyezogjkfpadwn)**: o schema antigo `financas` foi renomeado para `financas_legado` (as views `public.financas_*_view` continuam funcionando), e depois foram aplicadas as migrations `0001` a `0009`. O caso B foi testado no banco real como `authenticated`, com os dados desfeitos ao final, e bateu em todos os valores. A trava de escrita foi testada numa transação separada: a escrita direta é recusada e a ponte é negada para `authenticated`. DOWN completo: `DROP SCHEMA financas CASCADE; ALTER SCHEMA financas_legado RENAME TO financas;`.
+- **0014 (XP: reagrupamento tolerante de parcelas)**: `_of_reagrupar` e `sincronizar_open_finance` recriada. DOWN: reaplicar a função da 0013 e `DROP FUNCTION financas._of_reagrupar(uuid,text,text)`. Aplicada no julio-hub em 21/12/2026.
+- **0013 (XP: modo de fatura por vencimento)**: coluna `contas_externas.modo_fatura`, `_of_ref_fatura` e `grupo_externo` com modo, padrões de pagamento da XP. DOWN no cabeçalho. Aplicada no julio-hub em 21/12/2026.
 - **0012 (pagamento de fatura multibanco)**: `_of_pag_cartao`, `_of_pag_conta` e `sincronizar_open_finance` recriada. DOWN no cabeçalho (reaplicar a função da 0010 e DROP das duas auxiliares). Aplicada no julio-hub em 21/12/2026.
 - **0011 (ajustes da carga real)**: `grupo_externo`, `_stage_belvo`, `_of_pagamento` FIFO. DOWN no cabeçalho.
 - **0010 (Open Finance)**: DOWN no cabeçalho da própria migration (DROP das funções e tabelas novas, DROP das colunas `revisado`/`origem_externa` após recriar `v_razao`; reaplicar `reclassificar()` de 0002, `sugerir_conta()` e `inicio()` de 0006).
 - **Front**: projeto Lovable "Finanças Julio" (40653d7d-7404-4b98-b62b-e17499188ccb), no workspace iDVL. Ele consome o schema pelo cliente externo.
-- **Testes locais**: `tests/run.sh` (Postgres 16; cria o banco `financas_test`, aplica stubs de `auth`, migrations e as 10 suítes).
+- **Testes locais**: `tests/run.sh` (Postgres 16; cria o banco `financas_test`, aplica stubs de `auth`, migrations e as 12 suítes).
 
 ───────────────────────────────────────
 **NOTAS E VERIFICAÇÃO** (detalhes em `docs/fact-check.md`)

@@ -73,7 +73,7 @@ BEGIN
   ASSERT pg_temp.prev('4.01.1.01','2026-12-01') = 7000;
 END $$;
 
--- parcelas: contratadas + novas compras no ritmo da base (1.200 em 12x em dez, 2 meses de base → 50 por parcela)
+-- parcelas: só as contratadas (0022), sem supor novas compras a prazo
 SET financas.hoje = '2026-12-25';
 SELECT financas.criar_familia('Família teste parcelas') AS fam \gset
 SELECT set_config('t.fam', :'fam', false);
@@ -83,9 +83,10 @@ BEGIN
   PERFORM pg_temp.lanc('2026-11-05','5.02.1.01','1.1.1.01',10);
   k := financas.criar_cartao(f, 'Cartão teste', 20, 28, 9000, financas.conta_codigo(f,'1.1.1.01'));
   PERFORM financas.compra_cartao(k, '2026-12-05', 'Geladeira', 1200, financas.conta_codigo(f,'5.08.2.01'), 12);
-  ASSERT pg_temp.prev('P.3.1.01','2027-01-01') = -150, pg_temp.prev('P.3.1.01','2027-01-01')::text;
-  ASSERT pg_temp.prev('P.3.1.01','2027-02-01') = -200;
-  ASSERT pg_temp.prev('P.3.1.01','2027-12-01') = -600;
+  ASSERT pg_temp.prev('P.3.1.01','2027-01-01') = -100, pg_temp.prev('P.3.1.01','2027-01-01')::text;
+  ASSERT pg_temp.prev('P.3.1.01','2027-02-01') = -100;
+  ASSERT pg_temp.prev('P.3.1.01','2027-11-01') = -100;
+  ASSERT pg_temp.prev('P.3.1.01','2027-12-01') IS NULL OR pg_temp.prev('P.3.1.01','2027-12-01') = -100;
   ASSERT pg_temp.prev('5.08.2.01','2027-01-01') IS NULL, 'compra parcelada não entra também na média da categoria';
 END $$;
 

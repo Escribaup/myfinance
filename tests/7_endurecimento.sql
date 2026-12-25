@@ -61,7 +61,7 @@ SELECT caso, CASE WHEN bloqueado THEN 'bloqueado' ELSE 'aceito' END AS resultado
 \echo '── P6: estorno de compra 600 em 3x em 16/12 → previsto de 2027 deve zerar'
 SELECT financas.estornar(:'c3','devolução','2026-12-16') \g /dev/null
 SELECT to_char(referencia,'MM/YY') ref, itens, encargos, saldo_aberto, situacao FROM financas.v_faturas WHERE cartao_id=:'k' ORDER BY referencia;
-SELECT coalesce(sum(saidas),0) AS prev_saidas FROM financas.fluxo_caixa(:'fam','2027-01-01','2027-12-31') WHERE nivel = 0 \gset
+SELECT coalesce(round(-sum(valor),2),0) AS prev_saidas FROM financas.fluxo_caixa_detalhe(:'fam','2027-01-01','2027-12-31') WHERE natureza = 'previsto' \gset
 SELECT coalesce(sum(saldo_aberto),0) AS aberto FROM financas.v_faturas WHERE cartao_id=:'k' \gset
 
 \echo '── P7: usuário comum chamando a ponte do legado'

@@ -117,10 +117,11 @@ BEGIN
   SELECT count(*) INTO n FROM financas.fluxo_caixa(f,'2027-01-01','2027-05-31')
    WHERE natureza='previsto' AND nivel=3 AND categoria='Cartão — parcelas' AND saidas = 1000;
   ASSERT n = 5, format('meses previstos com 1.000 em Cartão — parcelas: %s', n);
-  SELECT count(*) INTO n FROM financas.fluxo_caixa(f,'2027-01-01','2027-05-31')
-   WHERE natureza='previsto' AND nivel=3 AND categoria <> 'Cartão — parcelas';
+  -- comprometido (faturas em aberto): só parcelas; a projeção pelo histórico (0017) é testada na suíte 15
+  SELECT count(*) INTO n FROM financas.fluxo_caixa_detalhe(f,'2027-01-01','2027-05-31') d
+    JOIN financas.categorias k ON k.id = d.categoria_id WHERE d.natureza='previsto' AND k.nome <> 'Cartão — parcelas';
   ASSERT n = 0, 'previsto contém categorias inesperadas';
-  SELECT count(*) INTO n FROM financas.fluxo_caixa(f,'2027-06-01','2027-12-31') WHERE natureza='previsto';
+  SELECT count(*) INTO n FROM financas.fluxo_caixa_detalhe(f,'2027-06-01','2027-12-31') WHERE natureza='previsto';
   ASSERT n = 0, 'previsto após mai/2027 deveria ser vazio';
   RAISE NOTICE '✔ (i) Previsto jan–mai/2027: R$ 1.000/mês em "Cartão — parcelas"';
 

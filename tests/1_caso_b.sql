@@ -114,8 +114,9 @@ BEGIN
   ASSERT v = 1000, format('saída parcelas dez = %s', v);
   RAISE NOTICE '✔ (h) Fluxo dez: entradas 15.000; saídas 1.600 (Mercado 600 + Cartão — parcelas 1.000)';
 
-  SELECT count(*) INTO n FROM financas.fluxo_caixa(f,'2027-01-01','2027-05-31')
-   WHERE natureza='previsto' AND nivel=3 AND categoria='Cartão — parcelas' AND saidas = 1000;
+  SELECT count(*) INTO n FROM financas.fluxo_caixa_detalhe(f,'2027-01-01','2027-05-31') d
+    JOIN financas.categorias k ON k.id = d.categoria_id
+   WHERE d.natureza='previsto' AND k.nome='Cartão — parcelas' AND d.valor = -1000;
   ASSERT n = 5, format('meses previstos com 1.000 em Cartão — parcelas: %s', n);
   -- comprometido (faturas em aberto): só parcelas; a projeção pelo histórico (0017) é testada na suíte 15
   SELECT count(*) INTO n FROM financas.fluxo_caixa_detalhe(f,'2027-01-01','2027-05-31') d

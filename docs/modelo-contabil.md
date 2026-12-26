@@ -136,7 +136,7 @@ Fatura vencendo em ≤ 7 dias · fatura vencida · limite do cartão ≥ 80% · 
 
 ## 9. Investimentos × CDI — fórmulas
 
-**Fonte do CDI.** Série SGS 12 do Banco Central, "Taxa de juros – CDI", em % ao dia, só dias úteis¹. Carga pela Edge Function `supabase/functions/sync-cdi` (janelas ≤ 365 dias com `dataInicial`/`dataFinal`; reprocessa os últimos 5 dias; exige o cabeçalho `x-sync-secret` = segredo `SYNC_CDI_SECRET`; `upsert_cdi` só para `service_role`). Agendar com `pg_cron` diariamente às 10h.
+**Fonte do CDI.** Série SGS 12 do Banco Central, "Taxa de juros – CDI", em % ao dia, só dias úteis¹. Carga diária às 8h40 pelo n8n ("Finanças Julio — CDI diário"): busca do Banco Central desde 10 dias antes da última taxa e grava com `upsert_cdi`; repetir não duplica. A Edge Function `supabase/functions/sync-cdi` não foi implantada e fica como alternativa.
 
 **CDI acumulado** entre as datas *i* e *f* (exclusivo em *f*), a um percentual *p* do CDI:
 
@@ -148,7 +148,13 @@ Fatura vencendo em ≤ 7 dias · fatura vencida · limite do cartão ≥ 80% · 
 
 Períodos do painel: **mês** (do último dia do mês anterior até hoje), **12 meses**, **desde o início** (a partir de `data_inicio` do ativo, com V_i = 0 e o aporte inicial como fluxo).
 
-**% do CDI** = `R / CDI_período × 100` (bruto) e `R_líquido / CDI_período × 100` (líquido).
+**Tela (migration 0024).** `investimentos_tela(familia, data)` e `investimentos_serie(familia, inicio, fim)`:
+
+- **Valor bruto e líquido** vêm da posição informada pelo banco (`registrar_posicoes`, diária). A posição não gera lançamento.
+- **% do CDI** = ganho do ativo ÷ ganho que os mesmos aportes e resgates teriam a 100% do CDI. Aporte recente não distorce o percentual.
+- `comparar_desde` define a data-base; `acompanha_cdi = false` mostra só o valor (cripto). Sem taxa do CDI até 5 dias antes da posição, o percentual fica vazio.
+- **Rendimento contábil:** `lancar_rendimentos(familia, mes)` faz um lançamento por ativo e por mês encerrado (D investimento / C 4.02.1.01). Variação acima de 5% do saldo volta como `conferir`.
+- Papel com saldo e sem cadastro fica em `ativos_externos` sem ativo, e a tela avisa.
 
 **IR regressivo** sobre o rendimento (renda fixa), Lei 11.033/2004, art. 1º²³, vigente após a caducidade da MP 1.303/2025⁴⁵:
 

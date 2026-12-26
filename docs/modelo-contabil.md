@@ -152,7 +152,7 @@ Períodos do painel: **mês** (do último dia do mês anterior até hoje), **12 
 
 - **Valor bruto e líquido** vêm da posição informada pelo banco (`registrar_posicoes`, diária). A posição não gera lançamento.
 - **% do CDI** = ganho do ativo ÷ ganho que os mesmos aportes e resgates teriam a 100% do CDI. Aporte recente não distorce o percentual.
-- `comparar_desde` define a data-base; `acompanha_cdi = false` mostra só o valor (cripto). Sem taxa do CDI até 5 dias antes da posição, o percentual fica vazio.
+- `comparar_desde` define a data-base; `acompanha_cdi = false` mostra só o valor (cripto). O período termina no máximo no dia seguinte à última taxa do CDI, e o "no mês" fica vazio sem valor conhecido no começo do mês (migration 0025).
 - **Rendimento contábil:** `lancar_rendimentos(familia, mes)` faz um lançamento por ativo e por mês encerrado (D investimento / C 4.02.1.01). Variação acima de 5% do saldo volta como `conferir`.
 - Papel com saldo e sem cadastro fica em `ativos_externos` sem ativo, e a tela avisa.
 

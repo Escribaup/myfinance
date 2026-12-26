@@ -98,6 +98,27 @@ BEGIN
   RAISE NOTICE '✔ variação acima de 5%% fica para conferir; mês em aberto é recusado';
 END $$;
 RESET ROLE;
+-- 0025: fim do período acompanha a última taxa do CDI; mês sem valor inicial conhecido fica vazio
+DO $$
+DECLARE t record; r record; a uuid; k date;
+BEGIN
+  SELECT * INTO t FROM _t;
+  PERFORM set_config('financas.rpc','on',true);
+  a := financas.criar_ativo(t.fam,'CDB sem valor em novembro','cdb',false,'2026-11-03',0,NULL,'cdi',100);
+  PERFORM financas.registrar(jsonb_build_object('familia_id',t.fam,'tipo','investimento','data_competencia','2026-11-03','descricao','x','partidas',jsonb_build_array(
+    jsonb_build_object('conta_id',(SELECT conta_id FROM financas.ativos WHERE id=a),'debito',10000),
+    jsonb_build_object('conta_id',financas.conta_codigo(t.fam,'3.1.1.01'),'credito',10000))));
+  INSERT INTO financas.posicoes (familia_id,ativo_id,data,valor_bruto) SELECT t.fam,a,d,round(10000*financas.cdi_fator('2026-11-03',d),2) FROM unnest(ARRAY['2026-12-23','2026-12-28']::date[]) d;
+  ASSERT NOT EXISTS (SELECT 1 FROM financas._desempenho_ativo(a,'2026-11-30','2026-12-31')), 'mês sem valor inicial';
+  SELECT * INTO r FROM financas._desempenho_ativo(a,'1900-01-01','2026-12-31');
+  ASSERT r.fim='2026-12-28' AND abs(r.ganho/r.ganho_cdi-1)<0.0005, 'desde o início';
+  DELETE FROM financas.cdi_diario WHERE data >= '2026-12-24';  -- taxa ainda não publicada
+  SELECT * INTO r FROM financas._desempenho_ativo(a,'1900-01-01','2026-12-31');
+  ASSERT r.fim='2026-12-23' AND abs(r.ganho/r.ganho_cdi-1)<0.0005, format('fim %s', r.fim);
+  RAISE NOTICE '✔ CDI atrasado não infla o percentual; mês sem valor inicial fica vazio';
+  RAISE EXCEPTION 'desfaz' USING ERRCODE='P0099';
+EXCEPTION WHEN SQLSTATE 'P0099' THEN NULL;
+END $$;
 -- outro usuário não vê nada
 SET ROLE authenticated; SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 DO $$ BEGIN ASSERT NOT EXISTS (SELECT 1 FROM financas.investimentos_tela((SELECT fam FROM _t),'2026-12-31') WHERE valor_bruto IS NOT NULL), 'RLS';

@@ -156,6 +156,12 @@ Períodos do painel: **mês** (do último dia do mês anterior até hoje), **12 
 - **Rendimento contábil:** `lancar_rendimentos(familia, mes)` faz um lançamento por ativo e por mês encerrado (D investimento / C 4.02.1.01). Variação acima de 5% do saldo volta como `conferir`.
 - Papel com saldo e sem cadastro fica em `ativos_externos` sem ativo, e a tela avisa.
 
+**Simulador "Qual vale mais a pena" (migration 0026).** `simular_investimentos(valor, aplicacao, vencimento, opcoes, cdi, ipca)` compara de 2 a 4 opções e não grava nada:
+
+- Impostos em `regras_ir_investimento`, por tipo e data de emissão. LCI, LCA, CRI, CRA e LIG: isentos se emitidos e integralizados até 31/12/2026; 5% depois (Lei 15.588/2026, arts. 36 a 38). IOF até 29 dias, com alíquota zero para LCA, CRA e CRI (Decreto 6.306/2007, art. 32, § 2º).
+- `taxa_empate`: quanto a opção precisa pagar para igualar a melhor das outras. `equivale_cdb_cdi`: CDB em % do CDI com o mesmo líquido. `cdi_limite`: CDI médio até o qual a prefixada ou IPCA + ganha das opções em % do CDI.
+- Simplificações: dias úteis = dias corridos × 252/365, CDI e IPCA constantes; sem custódia, marcação a mercado nem imposto mínimo da Lei 15.270/2025.
+
 **IR regressivo** sobre o rendimento (renda fixa), Lei 11.033/2004, art. 1º²³, vigente após a caducidade da MP 1.303/2025⁴⁵:
 
 | Prazo da aplicação (dias corridos) | Alíquota |

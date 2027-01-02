@@ -162,6 +162,13 @@ Períodos do painel: **mês** (do último dia do mês anterior até hoje), **12 
 - `taxa_empate`: quanto a opção precisa pagar para igualar a melhor das outras. `equivale_cdb_cdi`: CDB em % do CDI com o mesmo líquido. `cdi_limite`: CDI médio até o qual a prefixada ou IPCA + ganha das opções em % do CDI.
 - Simplificações: dias úteis = dias corridos × 252/365, CDI e IPCA constantes; sem custódia, marcação a mercado nem imposto mínimo da Lei 15.270/2025.
 
+**Imposto por investimento (migration 0027).** `impostos_aplicacoes(familia, data)` devolve uma linha por aplicação com saldo e não grava nada:
+
+- Os dados de compra (data, emissão, vencimento, valor) chegam pela posição diária e ficam em `ativos_externos`.
+- Alíquotas e imposto são os da data pedida, sobre o último ganho conhecido. `proxima_queda` é o primeiro dia da faixa menor (181, 361 ou 721 dias), e só aparece se vier antes do vencimento. `economia_espera` considera só o ganho de hoje.
+- `confere` compara o cálculo com bruto − líquido do banco na data da posição (tolerância de R$ 0,50, por causa da taxa do Tesouro). Centavos truncados, como nos bancos.
+- Fundos e cripto voltam como `so_banco`; sem data ou valor de compra, `sem_dados_compra`.
+
 **IR regressivo** sobre o rendimento (renda fixa), Lei 11.033/2004, art. 1º²³, vigente após a caducidade da MP 1.303/2025⁴⁵:
 
 | Prazo da aplicação (dias corridos) | Alíquota |
@@ -264,6 +271,7 @@ Ponte adotada (migration `0007`, criada só se `investimentos.carteira` existir 
 - **UP**: aplicar `0001` a `0014` em ordem (Supabase CLI `supabase db push` ou `apply_migration`). Expor o schema `financas` na API (Settings → API → Exposed schemas) ou criar wrappers em `public`.
 - **DOWN**: `20261220000001_financas_core.down.sql` → `DROP SCHEMA financas CASCADE` (destrutivo; fazer `pg_dump -n financas` antes). Não toca no `investimentos` legado.
 - **Deploy feito em 20/12/2026 no julio-hub (sxlbzazyezogjkfpadwn)**: o schema antigo `financas` foi renomeado para `financas_legado` (as views `public.financas_*_view` continuam funcionando), e depois foram aplicadas as migrations `0001` a `0009`. O caso B foi testado no banco real como `authenticated`, com os dados desfeitos ao final, e bateu em todos os valores. A trava de escrita foi testada numa transação separada: a escrita direta é recusada e a ponte é negada para `authenticated`. DOWN completo: `DROP SCHEMA financas CASCADE; ALTER SCHEMA financas_legado RENAME TO financas;`.
+- **0027 (imposto por investimento)**: 5 colunas em `ativos_externos`, `registrar_posicoes` recriada e `impostos_aplicacoes`. DOWN no cabeçalho, testado. Aguardando aprovação para aplicar.
 - **0026 (simulador de investimentos)**: tabela `regras_ir_investimento` e 3 funções de cálculo. DOWN no cabeçalho. Aplicada no julio-hub em 27/12/2026.
 - **0014 (XP: reagrupamento tolerante de parcelas)**: `_of_reagrupar` e `sincronizar_open_finance` recriada. DOWN: reaplicar a função da 0013 e `DROP FUNCTION financas._of_reagrupar(uuid,text,text)`. Aplicada no julio-hub em 21/12/2026.
 - **0013 (XP: modo de fatura por vencimento)**: coluna `contas_externas.modo_fatura`, `_of_ref_fatura` e `grupo_externo` com modo, padrões de pagamento da XP. DOWN no cabeçalho. Aplicada no julio-hub em 21/12/2026.
